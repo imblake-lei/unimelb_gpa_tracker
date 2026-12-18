@@ -242,16 +242,24 @@ function renderSemesters(semesters) {
           const itemsHtml =
             c.items.length > 0 || inferredHtml
               ? `<div class="items-wrap">${c.items
-                  .map(
-                    (it) => `
+                  .map((it) => {
+                    const maxScore = it.max_score || 100;
+                    const isCustomMax = Math.abs(maxScore - 100) > 0.001;
+                    const scoreText = isCustomMax
+                      ? `${formatNum(it.score)}/${formatNum(maxScore)}`
+                      : formatNum(it.score);
+                    const scoreTitle = isCustomMax
+                      ? ` title="${Math.round((it.score / maxScore) * 1000) / 10}%"`
+                      : "";
+                    return `
                   <div class="item-line">
                     <span class="item-name">${escapeHtml(it.item_name)}</span>
                     <span class="item-vals">
-                      <span class="item-score">${formatNum(it.score)}</span>
+                      <span class="item-score"${scoreTitle}>${scoreText}</span>
                       <span class="item-weight">${Math.round(it.weight * 100)}%</span>
                     </span>
-                  </div>`
-                  )
+                  </div>`;
+                  })
                   .join("")}${inferredHtml}</div>`
               : "";
 
@@ -414,9 +422,11 @@ function updateInferredFinalPreview() {
   for (const r of document.querySelectorAll("#items-editor .item-edit-row")) {
     const w = parseFloat(r.querySelector(".it-weight").value);
     const s = parseFloat(r.querySelector(".it-score").value);
-    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(s)) {
+    const mRaw = r.querySelector(".it-max").value.trim();
+    const m = mRaw === "" ? 100 : parseFloat(mRaw);
+    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(s) && !Number.isNaN(m) && m > 0) {
       totalWeight += w / 100;
-      weightedSum += (w / 100) * s;
+      weightedSum += (w / 100) * ((s / m) * 100);
     }
   }
 
@@ -451,14 +461,19 @@ function updateWeightPill() {
   updateInferredFinalPreview();
 }
 
-function addItemRow(name = "", weightPct = "", score = "") {
+function addItemRow(name = "", weightPct = "", score = "", maxScore = "") {
   const editor = document.getElementById("items-editor");
   const row = document.createElement("div");
   row.className = "item-edit-row";
+  const maxVal = maxScore !== "" && Math.abs(Number(maxScore) - 100) > 0.001 ? maxScore : "";
   row.innerHTML = `
     <input type="text" class="it-name" placeholder="${escapeHtml(t("itemPlaceholderName"))}" value="${escapeHtml(name)}" />
     <input type="number" class="it-weight" placeholder="%" min="0" max="100" step="1" value="${weightPct}" />
-    <input type="number" class="it-score" placeholder="${escapeHtml(t("itemPlaceholderScore"))}" min="0" max="100" step="0.5" value="${score}" />
+    <div class="score-pair">
+      <input type="number" class="it-score" placeholder="${escapeHtml(t("itemPlaceholderScore"))}" min="0" step="0.5" value="${score}" />
+      <span class="score-slash">/</span>
+      <input type="number" class="it-max" placeholder="100" min="0.5" step="1" value="${maxVal}" />
+    </div>
     <button type="button" class="remove-btn" title="${escapeHtml(t("removeItemTitle"))}">×</button>
   `;
   row.querySelector(".remove-btn").addEventListener("click", () => {
@@ -467,6 +482,7 @@ function addItemRow(name = "", weightPct = "", score = "") {
   });
   row.querySelector(".it-weight").addEventListener("input", updateWeightPill);
   row.querySelector(".it-score").addEventListener("input", updateInferredFinalPreview);
+  row.querySelector(".it-max").addEventListener("input", updateInferredFinalPreview);
   editor.appendChild(row);
   updateWeightPill();
 }
@@ -508,7 +524,9 @@ function openModal(course = null) {
   const editor = document.getElementById("items-editor");
   editor.innerHTML = "";
   if (course && course.items.length > 0) {
-    course.items.forEach((it) => addItemRow(it.item_name, Math.round(it.weight * 1000) / 10, it.score));
+    course.items.forEach((it) =>
+      addItemRow(it.item_name, Math.round(it.weight * 1000) / 10, it.score, it.max_score ?? "")
+    );
   } else {
     addItemRow();
   }
@@ -532,11 +550,13 @@ async function saveCourseFromModal() {
     const item_name = r.querySelector(".it-name").value.trim();
     const wRaw = r.querySelector(".it-weight").value.trim();
     const sRaw = r.querySelector(".it-score").value.trim();
-    if (!item_name && !wRaw && !sRaw) continue;
+    const mRaw = r.querySelector(".it-max").value.trim();
+    if (!item_name && !wRaw && !sRaw && !mRaw) continue;
     items.push({
       item_name,
       weight: wRaw === "" ? "" : parseFloat(wRaw) / 100,
       score: sRaw === "" ? "" : parseFloat(sRaw),
+      max_score: mRaw === "" ? "" : parseFloat(mRaw),
     });
   }
 

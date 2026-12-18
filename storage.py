@@ -33,10 +33,15 @@ def normalize_course(course: dict) -> dict:
         name = str(item.get("item_name", "")).strip()
         if not name:
             continue
+        raw_max = item.get("max_score", 100.0)
+        max_score = round(float(raw_max), 2) if raw_max not in (None, "") else 100.0
+        if max_score <= 0:
+            max_score = 100.0
         items.append({
             "item_name": name,
             "weight": round(float(item["weight"]), 4),
             "score": round(float(item["score"]), 2),
+            "max_score": max_score,
         })
 
     raw_final = course.get("final_score")

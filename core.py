@@ -37,6 +37,15 @@ def get_unimelb_grade(score: float | None) -> str:
     return "N"
 
 
+def item_percentage_score(item: dict) -> float:
+    """Convert an assessment's raw score/max_score into a 0-100 percentage."""
+    score = float(item["score"])
+    max_score = float(item.get("max_score", 100.0))
+    if max_score <= 0:
+        max_score = 100.0
+    return (score / max_score) * 100.0
+
+
 def calculate_course_stats(course: dict) -> dict:
     """Calculate current score, graded weight, status, and optional inferred Final score.
 
@@ -48,7 +57,7 @@ def calculate_course_stats(course: dict) -> dict:
     """
     items = course.get("items", [])
     total_weight = round(sum(float(item["weight"]) for item in items), 4)
-    weighted_sum = sum(float(item["weight"]) * float(item["score"]) for item in items)
+    weighted_sum = sum(float(item["weight"]) * item_percentage_score(item) for item in items)
 
     raw_final = course.get("final_score")
     final_score = float(raw_final) if raw_final is not None else None
@@ -182,7 +191,7 @@ def simulate_course_target(course: dict, target_score: float) -> dict:
 
     items = course.get("items", [])
     graded_weight = round(sum(float(item["weight"]) for item in items), 4)
-    weighted_sum = sum(float(item["weight"]) * float(item["score"]) for item in items)
+    weighted_sum = sum(float(item["weight"]) * item_percentage_score(item) for item in items)
     remaining_weight = round(1.0 - graded_weight, 4)
 
     if remaining_weight <= 0.0001:

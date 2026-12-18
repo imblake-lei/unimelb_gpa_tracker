@@ -102,22 +102,37 @@ class Api:
             item_name = str(raw_item.get("item_name", "")).strip()
             w_raw = raw_item.get("weight")
             s_raw = raw_item.get("score")
-            if not item_name and (w_raw is None or w_raw == "") and (s_raw is None or s_raw == ""):
+            m_raw = raw_item.get("max_score")
+            if (
+                not item_name
+                and (w_raw is None or w_raw == "")
+                and (s_raw is None or s_raw == "")
+                and (m_raw is None or m_raw == "")
+            ):
                 continue
             if not item_name:
                 raise ValueError(_msg(lang, f"Assessment #{idx} needs a name.", f"第 {idx} 个评分项缺少名称。"))
 
             weight = _parse_number(w_raw, _msg(lang, f"'{item_name}' weight", f"{item_name} 的权重"), lang)
             score = _parse_number(s_raw, _msg(lang, f"'{item_name}' score", f"{item_name} 的分数"), lang)
+            if m_raw is None or str(m_raw).strip() == "":
+                max_score = 100.0
+            else:
+                max_score = _parse_number(m_raw, _msg(lang, f"'{item_name}' max score", f"{item_name} 的满分"), lang)
+
             if weight <= 0 or weight > 1.0001:
                 raise ValueError(_msg(lang, f"Weight for '{item_name}' must be between 1% and 100%.", f"「{item_name}」的权重必须在 1% 到 100% 之间。"))
-            if score < 0 or score > 100:
-                raise ValueError(_msg(lang, f"Score for '{item_name}' must be between 0 and 100.", f"「{item_name}」的分数必须在 0 到 100 之间。"))
+            if max_score <= 0:
+                raise ValueError(_msg(lang, f"Max score for '{item_name}' must be greater than 0.", f"「{item_name}」的满分必须大于 0。"))
+            if score < 0 or score > max_score:
+                max_disp = int(max_score) if max_score.is_integer() else round(max_score, 2)
+                raise ValueError(_msg(lang, f"Score for '{item_name}' must be between 0 and {max_disp}.", f"「{item_name}」的分数必须在 0 到 {max_disp} 之间。"))
 
             items.append({
                 "item_name": item_name,
                 "weight": round(weight, 4),
                 "score": round(score, 2),
+                "max_score": round(max_score, 2),
             })
 
         total_weight = round(sum(i["weight"] for i in items), 4)
