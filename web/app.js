@@ -1,9 +1,31 @@
 let dashboard = null;
 let activeSemesterFilter = "ALL";
 let activeTrendMode = "courses";
+let currentTheme = "system";
 let settingsTimer = null;
 let deleteConfirming = false;
 let toastTimer = null;
+
+function applyTheme(theme) {
+  currentTheme = theme === "light" || theme === "dark" ? theme : "system";
+  if (currentTheme === "system") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.dataset.theme = currentTheme;
+  }
+  document.querySelectorAll("#theme-switch .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.theme === currentTheme);
+  });
+}
+
+function splitCourseTitle(name) {
+  const trimmed = String(name || "").trim();
+  const match = trimmed.match(/^([A-Z]{4}\d{5})(?:\s*[-–—:]\s*|\s+)(.+)$/i);
+  if (match) {
+    return { code: match[1].toUpperCase(), title: match[2].trim() };
+  }
+  return { code: null, title: trimmed };
+}
 
 const BAND_COLORS = {
   H1: "var(--c-H1)",
@@ -124,7 +146,7 @@ function renderTrendChart(semesters, targetWam) {
         if (c.stats && c.stats.score !== null) {
           series.push({
             label: shortCourseLabel(c.name),
-            tooltip: `${c.name} (${sem.semester}): ${c.stats.score.toFixed(1)}`,
+            fullName: c.name,
             val: c.stats.score,
             semester: sem.semester,
             grade: c.stats.grade,
@@ -137,7 +159,7 @@ function renderTrendChart(semesters, targetWam) {
       .filter((s) => s.wam !== null)
       .map((s) => ({
         label: s.semester,
-        tooltip: `${s.semester}: ${s.wam.toFixed(2)}`,
+        fullName: s.semester,
         val: s.wam,
         semester: s.semester,
         grade: s.grade,
@@ -212,12 +234,12 @@ function renderTrendChart(semesters, targetWam) {
 
   const labelFontSize = pts.length > 10 ? 9.5 : 10.5;
   const nodes = pts
-    .map((p) => {
+    .map((p, idx) => {
       const dotStroke = isCourseMode && BAND_COLORS[p.grade] ? BAND_COLORS[p.grade] : "var(--accent)";
       return `
-      <g>
-        <title>${escapeHtml(p.tooltip)}</title>
-        <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--surface)" stroke="${dotStroke}" stroke-width="2.5" />
+      <g class="chart-node" data-idx="${idx}">
+        <circle cx="${p.x}" cy="${p.y}" r="14" fill="transparent" />
+        <circle class="chart-node-dot" cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--surface)" stroke="${dotStroke}" stroke-width="2.5" />
         <text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">${p.val.toFixed(1)}</text>
         <text x="${p.x}" y="${height - (isCourseMode ? 10 : 5)}" text-anchor="middle" font-size="${labelFontSize}" fill="var(--text-tertiary)">${escapeHtml(p.label)}</text>
       </g>
@@ -225,7 +247,8 @@ function renderTrendChart(semesters, targetWam) {
     })
     .join("");
 
-  document.getElementById("trend-chart").innerHTML = `
+  const chartEl = document.getElementById("trend-chart");
+  chartEl.innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;">
       <defs>
         <linearGradient id="wamArea" x1="0" y1="0" x2="0" y2="1">
@@ -239,7 +262,33 @@ function renderTrendChart(semesters, targetWam) {
       ${pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />` : ""}
       ${nodes}
     </svg>
+    <div class="chart-tooltip" id="chart-tooltip"></div>
   `;
+
+  const tooltip = document.getElementById("chart-tooltip");
+  chartEl.querySelectorAll(".chart-node").forEach((nodeEl) => {
+    nodeEl.addEventListener("mouseenter", () => {
+      const p = pts[Number(nodeEl.dataset.idx)];
+      if (!p) return;
+      const pctX = Math.max(12, Math.min(88, (p.x / width) * 100));
+      const pctY = (p.y / height) * 100;
+      const titleText = isCourseMode ? p.fullName : p.semester;
+      tooltip.innerHTML = `
+        <div class="chart-tooltip-title">${escapeHtml(titleText)}</div>
+        <div class="chart-tooltip-meta">
+          ${isCourseMode ? `<span>${escapeHtml(p.semester)}</span><span>·</span>` : ""}
+          <span class="chart-tooltip-score">${p.val.toFixed(isCourseMode ? 1 : 2)}</span>
+          <span class="pill ${pillClass(p.grade)}" style="padding:1px 6px;font-size:10.5px;">${p.grade}</span>
+        </div>
+      `;
+      tooltip.style.left = `${pctX}%`;
+      tooltip.style.top = `${pctY}%`;
+      tooltip.classList.add("show");
+    });
+    nodeEl.addEventListener("mouseleave", () => {
+      tooltip.classList.remove("show");
+    });
+  });
 }
 
 function renderSemesterFilter(semesters) {
@@ -331,11 +380,13 @@ function renderSemesters(semesters) {
                   .join("")}${inferredHtml}</div>`
               : "";
 
+          const { code, title } = splitCourseTitle(c.name);
           return `
             <article class="course-card" data-course-id="${escapeHtml(c.id)}">
               <div class="course-head">
-                <div>
-                  <div class="course-name">${escapeHtml(c.name)}</div>
+                <div class="course-head-left">
+                  ${code ? `<span class="course-code">${escapeHtml(code)}</span>` : ""}
+                  <div class="course-name" title="${escapeHtml(c.name)}">${escapeHtml(title)}</div>
                   <div class="course-sub">
                     <span>${escapeHtml(t("creditShort", { credit: formatNum(c.credit) }))}</span>
                     ${statusSub ? `<span>·</span>${statusSub}` : ""}
@@ -451,6 +502,7 @@ async function runCourseSim() {
 function renderAll(data) {
   dashboard = data;
   setCurrentLang(data.settings.language || "en");
+  applyTheme(data.settings.theme || "system");
   applyStaticTranslations();
   document.getElementById("sim-target-wam").value = data.settings.target_wam;
   document.getElementById("sim-total-credits").value = data.settings.total_credits;
@@ -740,11 +792,23 @@ document.getElementById("lang-switch").addEventListener("click", async (e) => {
   renderAll(updated);
 });
 
-/* Topbar Backup Menu */
+/* Topbar Menu & Theme Switch */
 const menuPopover = document.getElementById("menu-popover");
 document.getElementById("menu-btn").addEventListener("click", (e) => {
   e.stopPropagation();
   menuPopover.classList.toggle("open");
+});
+
+menuPopover.addEventListener("click", (e) => e.stopPropagation());
+
+document.getElementById("theme-switch").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn) return;
+  const theme = btn.dataset.theme;
+  if (theme === currentTheme) return;
+  applyTheme(theme);
+  const updated = await window.pywebview.api.set_theme(theme);
+  dashboard = updated;
 });
 
 document.addEventListener("click", () => menuPopover.classList.remove("open"));

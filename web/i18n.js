@@ -1,7 +1,11 @@
 const I18N_PACKS = {
   en: {
     appTitle: "UniMelb WAM",
-    backupTitle: "Backup & Restore",
+    backupTitle: "Settings & Backup",
+    themeLabel: "Appearance",
+    themeAuto: "Auto",
+    themeLight: "Light",
+    themeDark: "Dark",
     exportJson: "Export JSON…",
     importJson: "Import JSON…",
     addBtn: "+ Add",
@@ -63,7 +67,11 @@ const I18N_PACKS = {
   },
   zh: {
     appTitle: "墨大 WAM",
-    backupTitle: "备份与恢复",
+    backupTitle: "设置与备份",
+    themeLabel: "外观模式",
+    themeAuto: "自动",
+    themeLight: "浅色",
+    themeDark: "深色",
     exportJson: "导出 JSON 备份…",
     importJson: "导入 JSON 备份…",
     addBtn: "+ 添加",

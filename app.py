@@ -199,6 +199,15 @@ class Api:
         storage.save_state(state["courses"], new_settings)
         return self.get_dashboard()
 
+    def set_theme(self, theme: str) -> dict:
+        state = storage.load_state()
+        new_settings = {
+            **state["settings"],
+            "theme": theme,
+        }
+        storage.save_state(state["courses"], new_settings)
+        return self.get_dashboard()
+
     def simulate_global(self, target_wam: float, total_credits: float) -> dict:
         state = storage.load_state()
         t_wam = _parse_number(target_wam, "Target WAM")

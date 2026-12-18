@@ -15,9 +15,11 @@ DEFAULT_SETTINGS = {
     "target_wam": 80.0,
     "total_credits": core.DEFAULT_TOTAL_CREDITS,
     "language": "en",
+    "theme": "system",
 }
 
 SUPPORTED_LANGUAGES = ("en", "zh")
+SUPPORTED_THEMES = ("system", "light", "dark")
 
 
 def get_resource_path(rel_path: str) -> str:
@@ -66,10 +68,14 @@ def _normalize_settings(raw: dict | None) -> dict:
     language = str(raw.get("language", DEFAULT_SETTINGS["language"])).strip().lower()
     if language not in SUPPORTED_LANGUAGES:
         language = DEFAULT_SETTINGS["language"]
+    theme = str(raw.get("theme", DEFAULT_SETTINGS["theme"])).strip().lower()
+    if theme not in SUPPORTED_THEMES:
+        theme = DEFAULT_SETTINGS["theme"]
     return {
         "target_wam": max(0.0, min(100.0, round(target_wam, 2))),
         "total_credits": max(12.5, round(total_credits, 2)),
         "language": language,
+        "theme": theme,
     }
 
 

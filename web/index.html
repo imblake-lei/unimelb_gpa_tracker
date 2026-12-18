@@ -15,8 +15,17 @@
           <button class="seg-btn" data-lang="zh">中文</button>
         </div>
         <div class="menu-wrap">
-          <button class="btn btn-icon" id="menu-btn" data-i18n-title="backupTitle" title="Backup & Restore">•••</button>
+          <button class="btn btn-icon" id="menu-btn" data-i18n-title="backupTitle" title="Settings & Backup">•••</button>
           <div class="menu-popover" id="menu-popover">
+            <div class="menu-section">
+              <div class="menu-section-label" data-i18n="themeLabel">Appearance</div>
+              <div class="segmented menu-theme-switch" id="theme-switch">
+                <button class="seg-btn active" data-theme="system" data-i18n="themeAuto">Auto</button>
+                <button class="seg-btn" data-theme="light" data-i18n="themeLight">Light</button>
+                <button class="seg-btn" data-theme="dark" data-i18n="themeDark">Dark</button>
+              </div>
+            </div>
+            <div class="menu-divider"></div>
             <button class="menu-item" id="export-btn" data-i18n="exportJson">Export JSON…</button>
             <button class="menu-item" id="import-btn" data-i18n="importJson">Import JSON…</button>
           </div>
