@@ -14,7 +14,10 @@ LEGACY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "courses.
 DEFAULT_SETTINGS = {
     "target_wam": 80.0,
     "total_credits": core.DEFAULT_TOTAL_CREDITS,
+    "language": "en",
 }
+
+SUPPORTED_LANGUAGES = ("en", "zh")
 
 
 def get_resource_path(rel_path: str) -> str:
@@ -40,7 +43,7 @@ def normalize_course(course: dict) -> dict:
         "id": str(course.get("id") or f"c_{uuid.uuid4().hex[:8]}"),
         "name": str(course.get("name", "Untitled")).strip() or "Untitled",
         "semester": str(course.get("semester", "Y1S1")).strip() or "Y1S1",
-        "credit": float(course.get("credit", core.DEFAULT_CREDIT)),
+        "credit": max(0.0, float(course.get("credit", core.DEFAULT_CREDIT))),
         "items": items,
     }
 
@@ -49,9 +52,13 @@ def _normalize_settings(raw: dict | None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     target_wam = float(raw.get("target_wam", DEFAULT_SETTINGS["target_wam"]))
     total_credits = float(raw.get("total_credits", DEFAULT_SETTINGS["total_credits"]))
+    language = str(raw.get("language", DEFAULT_SETTINGS["language"])).strip().lower()
+    if language not in SUPPORTED_LANGUAGES:
+        language = DEFAULT_SETTINGS["language"]
     return {
         "target_wam": max(0.0, min(100.0, round(target_wam, 2))),
         "total_credits": max(12.5, round(total_credits, 2)),
+        "language": language,
     }
 
 

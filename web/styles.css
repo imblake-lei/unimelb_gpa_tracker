@@ -96,7 +96,14 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.menu-wrap {
   position: relative;
+}
+
+.lang-switch .seg-btn {
+  padding: 5px 10px;
 }
 
 /* Buttons */
@@ -158,7 +165,7 @@ body {
 .menu-popover {
   position: absolute;
   top: 42px;
-  right: 92px;
+  right: 0;
   min-width: 156px;
   background: var(--surface);
   border: 1px solid var(--border);

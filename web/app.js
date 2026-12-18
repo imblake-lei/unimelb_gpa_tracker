@@ -38,18 +38,37 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
+function applyStaticTranslations() {
+  document.title = t("appTitle");
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+  document.querySelectorAll("#lang-switch .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.lang === currentLang);
+  });
+}
+
 function renderOverview(summary) {
   document.getElementById("sum-wam").textContent = summary.wam !== null ? summary.wam.toFixed(2) : "--";
   const gradeEl = document.getElementById("sum-grade");
   gradeEl.textContent = summary.grade;
   gradeEl.className = `pill ${pillClass(summary.grade)}`;
 
-  document.getElementById("sum-credits").textContent =
-    `${formatNum(summary.used_credits)} / ${formatNum(summary.total_degree_credits)} cr`;
+  document.getElementById("sum-credits").textContent = t("creditsRatio", {
+    used: formatNum(summary.used_credits),
+    total: formatNum(summary.total_degree_credits),
+  });
 
-  const parts = [`${summary.total_courses} ${summary.total_courses === 1 ? "course" : "courses"}`];
+  const parts = [
+    t(summary.total_courses === 1 ? "courseCountOne" : "courseCountMany", {
+      n: summary.total_courses,
+    }),
+  ];
   if (summary.in_progress_courses > 0) {
-    parts.push(`${summary.in_progress_courses} active`);
+    parts.push(t("activeCount", { n: summary.in_progress_courses }));
   }
   document.getElementById("sum-courses").textContent = parts.join(" · ");
 
@@ -93,7 +112,9 @@ function renderTrendChart(semesters, targetWam) {
   }
 
   section.style.display = "block";
-  document.getElementById("trend-target-tag").textContent = `Target ${formatNum(targetWam)}`;
+  document.getElementById("trend-target-tag").textContent = t("trendTarget", {
+    val: formatNum(targetWam),
+  });
 
   const width = 920;
   const height = 148;
@@ -168,7 +189,7 @@ function renderSemesterFilter(semesters) {
   container.innerHTML = options
     .map(
       (opt) =>
-        `<button class="seg-btn ${activeSemesterFilter === opt ? "active" : ""}" data-sem="${escapeHtml(opt)}">${opt === "ALL" ? "All" : escapeHtml(opt)}</button>`
+        `<button class="seg-btn ${activeSemesterFilter === opt ? "active" : ""}" data-sem="${escapeHtml(opt)}">${opt === "ALL" ? escapeHtml(t("filterAll")) : escapeHtml(opt)}</button>`
     )
     .join("");
 }
@@ -178,8 +199,8 @@ function renderSemesters(semesters) {
   if (semesters.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <p>No courses yet</p>
-        <button class="btn btn-primary" id="empty-add-btn">+ Add Course</button>
+        <p>${escapeHtml(t("emptyTitle"))}</p>
+        <button class="btn btn-primary" id="empty-add-btn">${escapeHtml(t("emptyAddBtn"))}</button>
       </div>
     `;
     document.getElementById("empty-add-btn").addEventListener("click", () => openModal(null));
@@ -199,9 +220,9 @@ function renderSemesters(semesters) {
           const pct = Math.round(s.graded_weight * 100);
           const isInProgress = s.status === "In-Progress";
           const statusSub = isInProgress
-            ? `<span class="inprogress-dot">${pct}% graded</span>`
+            ? `<span class="inprogress-dot">${escapeHtml(t("gradedPct", { pct }))}</span>`
             : s.status === "Planned"
-            ? `<span>Planned</span>`
+            ? `<span>${escapeHtml(t("planned"))}</span>`
             : "";
 
           const itemsHtml =
@@ -226,7 +247,7 @@ function renderSemesters(semesters) {
                 <div>
                   <div class="course-name">${escapeHtml(c.name)}</div>
                   <div class="course-sub">
-                    <span>${formatNum(c.credit)} cr</span>
+                    <span>${escapeHtml(t("creditShort", { credit: formatNum(c.credit) }))}</span>
                     ${statusSub ? `<span>·</span>${statusSub}` : ""}
                   </div>
                 </div>
@@ -264,7 +285,7 @@ function populateCourseSimSelect(semesters) {
   const active = semesters.flatMap((s) => s.courses).filter((c) => c.stats.status !== "Completed");
 
   if (active.length === 0) {
-    select.innerHTML = `<option value="">No active courses</option>`;
+    select.innerHTML = `<option value="">${escapeHtml(t("noActiveCourses"))}</option>`;
     return;
   }
 
@@ -292,15 +313,15 @@ async function runGlobalSim(persist = false) {
 
   const res = await window.pywebview.api.simulate_global(target, credits);
   if (res.status === "no_courses") {
-    out.innerHTML = `<span class="sim-big">${res.required_avg.toFixed(1)}</span><span class="sim-detail">across ${formatNum(res.remaining_credits)} cr</span>`;
+    out.innerHTML = `<span class="sim-big">${res.required_avg.toFixed(1)}</span><span class="sim-detail">${escapeHtml(t("simAcrossCredits", { credits: formatNum(res.remaining_credits) }))}</span>`;
   } else if (res.status === "no_remaining") {
-    out.innerHTML = `<span class="sim-big">${res.current_wam.toFixed(2)}</span><span class="sim-detail">degree complete</span>`;
+    out.innerHTML = `<span class="sim-big">${res.current_wam.toFixed(2)}</span><span class="sim-detail">${escapeHtml(t("simDegreeComplete"))}</span>`;
   } else if (res.status === "impossible") {
-    out.innerHTML = `<span class="sim-big impossible">${res.required_avg.toFixed(1)}</span><span class="sim-detail">unreachable · ${formatNum(res.remaining_credits)} cr left</span>`;
+    out.innerHTML = `<span class="sim-big impossible">${res.required_avg.toFixed(1)}</span><span class="sim-detail">${escapeHtml(t("simUnreachableCredits", { credits: formatNum(res.remaining_credits) }))}</span>`;
   } else if (res.status === "already_reached") {
-    out.innerHTML = `<span class="sim-big ok">Secured</span><span class="sim-detail">${formatNum(res.remaining_credits)} cr left</span>`;
+    out.innerHTML = `<span class="sim-big ok">${escapeHtml(t("simSecured"))}</span><span class="sim-detail">${escapeHtml(t("simCreditsLeft", { credits: formatNum(res.remaining_credits) }))}</span>`;
   } else {
-    out.innerHTML = `<span class="sim-big">${res.required_avg.toFixed(1)}</span><span class="sim-detail">avg on remaining ${formatNum(res.remaining_credits)} cr</span>`;
+    out.innerHTML = `<span class="sim-big">${res.required_avg.toFixed(1)}</span><span class="sim-detail">${escapeHtml(t("simAvgRemaining", { credits: formatNum(res.remaining_credits) }))}</span>`;
   }
 
   if (persist) {
@@ -327,11 +348,11 @@ async function runCourseSim() {
   const res = await window.pywebview.api.simulate_course(courseId, target);
   const remPct = Math.round((res.remaining_weight || 0) * 100);
   if (res.status === "impossible") {
-    out.innerHTML = `<span class="sim-big impossible">${res.required_score.toFixed(1)}</span><span class="sim-detail">unreachable · ${remPct}% left</span>`;
+    out.innerHTML = `<span class="sim-big impossible">${res.required_score.toFixed(1)}</span><span class="sim-detail">${escapeHtml(t("simUnreachablePct", { pct: remPct }))}</span>`;
   } else if (res.status === "already_reached") {
-    out.innerHTML = `<span class="sim-big ok">Secured</span><span class="sim-detail">${remPct}% left</span>`;
+    out.innerHTML = `<span class="sim-big ok">${escapeHtml(t("simSecured"))}</span><span class="sim-detail">${escapeHtml(t("simPctLeft", { pct: remPct }))}</span>`;
   } else if (res.status === "feasible") {
-    out.innerHTML = `<span class="sim-big">${res.required_score.toFixed(1)}</span><span class="sim-detail">needed on remaining ${remPct}%</span>`;
+    out.innerHTML = `<span class="sim-big">${res.required_score.toFixed(1)}</span><span class="sim-detail">${escapeHtml(t("simNeededPct", { pct: remPct }))}</span>`;
   } else {
     out.innerHTML = `<span class="sim-big">--</span><span class="sim-detail"></span>`;
   }
@@ -339,6 +360,8 @@ async function runCourseSim() {
 
 function renderAll(data) {
   dashboard = data;
+  setCurrentLang(data.settings.language || "en");
+  applyStaticTranslations();
   document.getElementById("sim-target-wam").value = data.settings.target_wam;
   document.getElementById("sim-total-credits").value = data.settings.total_credits;
 
@@ -374,10 +397,10 @@ function addItemRow(name = "", weightPct = "", score = "") {
   const row = document.createElement("div");
   row.className = "item-edit-row";
   row.innerHTML = `
-    <input type="text" class="it-name" placeholder="Assessment" value="${escapeHtml(name)}" />
+    <input type="text" class="it-name" placeholder="${escapeHtml(t("itemPlaceholderName"))}" value="${escapeHtml(name)}" />
     <input type="number" class="it-weight" placeholder="%" min="0" max="100" step="1" value="${weightPct}" />
-    <input type="number" class="it-score" placeholder="Score" min="0" max="100" step="0.5" value="${score}" />
-    <button type="button" class="remove-btn" title="Remove">×</button>
+    <input type="number" class="it-score" placeholder="${escapeHtml(t("itemPlaceholderScore"))}" min="0" max="100" step="0.5" value="${score}" />
+    <button type="button" class="remove-btn" title="${escapeHtml(t("removeItemTitle"))}">×</button>
   `;
   row.querySelector(".remove-btn").addEventListener("click", () => {
     row.remove();
@@ -391,7 +414,7 @@ function addItemRow(name = "", weightPct = "", score = "") {
 function resetDeleteBtn() {
   deleteConfirming = false;
   const btn = document.getElementById("delete-course-btn");
-  btn.textContent = "Delete";
+  btn.textContent = t("deleteBtn");
   btn.classList.remove("confirming");
 }
 
@@ -399,7 +422,7 @@ function openModal(course = null) {
   document.getElementById("modal-error").textContent = "";
   resetDeleteBtn();
 
-  document.getElementById("modal-title").textContent = course ? "Edit Course" : "Add Course";
+  document.getElementById("modal-title").textContent = course ? t("modalEditTitle") : t("modalAddTitle");
   document.getElementById("edit-id").value = course ? course.id : "";
   document.getElementById("edit-name").value = course ? course.name : "";
   document.getElementById("edit-credit").value = course ? course.credit : 12.5;
@@ -486,7 +509,7 @@ document.getElementById("delete-course-btn").addEventListener("click", async () 
   const btn = document.getElementById("delete-course-btn");
   if (!deleteConfirming) {
     deleteConfirming = true;
-    btn.textContent = "Confirm Delete";
+    btn.textContent = t("confirmDeleteBtn");
     btn.classList.add("confirming");
     return;
   }
@@ -495,7 +518,7 @@ document.getElementById("delete-course-btn").addEventListener("click", async () 
   const data = await window.pywebview.api.delete_course(id);
   renderAll(data);
   closeModal();
-  showToast("Course deleted");
+  showToast(t("toastDeleted"));
 });
 
 document.getElementById("semesters-container").addEventListener("click", (e) => {
@@ -543,6 +566,16 @@ document.querySelectorAll("[data-cscore]").forEach((chip) => {
   });
 });
 
+/* Language Switcher */
+document.getElementById("lang-switch").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn) return;
+  const lang = btn.dataset.lang;
+  if (lang === currentLang) return;
+  const updated = await window.pywebview.api.set_language(lang);
+  renderAll(updated);
+});
+
 /* Topbar Backup Menu */
 const menuPopover = document.getElementById("menu-popover");
 document.getElementById("menu-btn").addEventListener("click", (e) => {
@@ -556,9 +589,9 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   menuPopover.classList.remove("open");
   try {
     const res = await window.pywebview.api.export_backup();
-    if (res.ok) showToast("Backup exported");
+    if (res.ok) showToast(t("toastExported"));
   } catch (err) {
-    showToast(err.message || "Export failed");
+    showToast(err.message || t("toastExportFailed"));
   }
 });
 
@@ -568,10 +601,10 @@ document.getElementById("import-btn").addEventListener("click", async () => {
     const res = await window.pywebview.api.import_backup();
     if (res.ok && res.dashboard) {
       renderAll(res.dashboard);
-      showToast("Backup imported");
+      showToast(t("toastImported"));
     }
   } catch (err) {
-    showToast(err.message || "Import failed");
+    showToast(err.message || t("toastImportFailed"));
   }
 });
 

@@ -8,20 +8,26 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <h1 class="app-title">UniMelb WAM</h1>
+      <h1 class="app-title" data-i18n="appTitle">UniMelb WAM</h1>
       <div class="topbar-actions">
-        <button class="btn btn-icon" id="menu-btn" title="Backup & Restore">•••</button>
-        <div class="menu-popover" id="menu-popover">
-          <button class="menu-item" id="export-btn">Export JSON…</button>
-          <button class="menu-item" id="import-btn">Import JSON…</button>
+        <div class="segmented lang-switch" id="lang-switch" role="group" aria-label="Language">
+          <button class="seg-btn active" data-lang="en">EN</button>
+          <button class="seg-btn" data-lang="zh">中文</button>
         </div>
-        <button class="btn btn-primary" id="add-course-btn">+ Add</button>
+        <div class="menu-wrap">
+          <button class="btn btn-icon" id="menu-btn" data-i18n-title="backupTitle" title="Backup & Restore">•••</button>
+          <div class="menu-popover" id="menu-popover">
+            <button class="menu-item" id="export-btn" data-i18n="exportJson">Export JSON…</button>
+            <button class="menu-item" id="import-btn" data-i18n="importJson">Import JSON…</button>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="add-course-btn" data-i18n="addBtn">+ Add</button>
       </div>
     </header>
 
     <section class="hero-grid">
       <div class="card">
-        <div class="card-label">Overview</div>
+        <div class="card-label" data-i18n="overview">Overview</div>
         <div class="wam-top">
           <div class="wam-figure-wrap">
             <span class="wam-figure" id="sum-wam">--</span>
@@ -43,21 +49,21 @@
 
       <div class="card">
         <div class="sim-header">
-          <div class="card-label">Simulator</div>
+          <div class="card-label" data-i18n="simulator">Simulator</div>
           <div class="segmented" id="sim-tabs">
-            <button class="seg-btn active" data-tab="global">Degree</button>
-            <button class="seg-btn" data-tab="course">Course</button>
+            <button class="seg-btn active" data-tab="global" data-i18n="tabDegree">Degree</button>
+            <button class="seg-btn" data-tab="course" data-i18n="tabCourse">Course</button>
           </div>
         </div>
 
         <div id="panel-global">
           <div class="sim-inputs">
             <div class="input-group">
-              <label for="sim-target-wam">Target WAM</label>
+              <label for="sim-target-wam" data-i18n="targetWam">Target WAM</label>
               <input type="number" id="sim-target-wam" min="0" max="100" step="0.5" value="80" />
             </div>
             <div class="input-group">
-              <label for="sim-total-credits">Total Credits</label>
+              <label for="sim-total-credits" data-i18n="totalCredits">Total Credits</label>
               <input type="number" id="sim-total-credits" min="12.5" step="12.5" value="300" />
             </div>
           </div>
@@ -75,11 +81,11 @@
         <div id="panel-course" style="display: none;">
           <div class="sim-inputs">
             <div class="input-group">
-              <label for="sim-course-select">Course</label>
+              <label for="sim-course-select" data-i18n="courseLabel">Course</label>
               <select id="sim-course-select"></select>
             </div>
             <div class="input-group">
-              <label for="sim-course-target">Target Score</label>
+              <label for="sim-course-target" data-i18n="targetScore">Target Score</label>
               <input type="number" id="sim-course-target" min="0" max="100" step="0.5" value="80" />
             </div>
           </div>
@@ -98,7 +104,7 @@
 
     <section class="card trend-card" id="trend-section" style="display: none;">
       <div class="trend-header">
-        <div class="card-label">Semester Trend</div>
+        <div class="card-label" data-i18n="semesterTrend">Semester Trend</div>
         <span class="trend-target-tag" id="trend-target-tag"></span>
       </div>
       <div id="trend-chart"></div>
@@ -118,41 +124,42 @@
 
       <div class="modal-grid">
         <div class="input-group">
-          <label for="edit-name">Course</label>
+          <label for="edit-name" data-i18n="fieldCourse">Course</label>
           <input type="text" id="edit-name" placeholder="COMP10001" />
         </div>
         <div class="input-group">
-          <label for="edit-semester">Semester</label>
+          <label for="edit-semester" data-i18n="fieldSemester">Semester</label>
           <select id="edit-semester"></select>
         </div>
         <div class="input-group">
-          <label for="edit-credit">Credits</label>
-          <input type="number" id="edit-credit" min="0.5" max="100" step="0.5" value="12.5" />
+          <label for="edit-credit" data-i18n="fieldCredits">Credits</label>
+          <input type="number" id="edit-credit" min="0" max="100" step="0.5" value="12.5" />
         </div>
       </div>
 
       <div class="assessments-head">
         <div class="assessments-left">
-          <span class="assessments-title">Assessments</span>
+          <span class="assessments-title" data-i18n="assessments">Assessments</span>
           <span class="weight-pill" id="weight-pill">0%</span>
         </div>
-        <button type="button" class="btn btn-ghost" id="add-item-btn" style="padding:4px 10px;font-size:12px;">+ Item</button>
+        <button type="button" class="btn btn-ghost" id="add-item-btn" data-i18n="addItemBtn" style="padding:4px 10px;font-size:12px;">+ Item</button>
       </div>
 
       <div id="items-editor"></div>
       <div class="error-msg" id="modal-error"></div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-danger-text" id="delete-course-btn" style="visibility: hidden;">Delete</button>
+        <button type="button" class="btn btn-danger-text" id="delete-course-btn" data-i18n="deleteBtn" style="visibility: hidden;">Delete</button>
         <div class="modal-footer-right">
-          <button type="button" class="btn btn-ghost" id="cancel-modal-btn">Cancel</button>
-          <button type="button" class="btn btn-primary" id="save-course-btn">Save</button>
+          <button type="button" class="btn btn-ghost" id="cancel-modal-btn" data-i18n="cancelBtn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="save-course-btn" data-i18n="saveBtn">Save</button>
         </div>
       </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

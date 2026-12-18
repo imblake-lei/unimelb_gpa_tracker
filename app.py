@@ -9,13 +9,17 @@ import core
 import storage
 
 
-def _parse_number(value, field_name: str) -> float:
+def _msg(lang: str, en: str, zh: str) -> str:
+    return zh if lang == "zh" else en
+
+
+def _parse_number(value, field_name: str, lang: str = "en") -> float:
     try:
         num = float(value)
     except (TypeError, ValueError):
-        raise ValueError(f"Enter a valid number for {field_name}.")
+        raise ValueError(_msg(lang, f"Enter a valid number for {field_name}.", f"请为「{field_name}」输入有效数字。"))
     if math.isnan(num) or math.isinf(num):
-        raise ValueError(f"Enter a valid number for {field_name}.")
+        raise ValueError(_msg(lang, f"Enter a valid number for {field_name}.", f"请为「{field_name}」输入有效数字。"))
     return num
 
 
@@ -74,15 +78,16 @@ class Api:
         state = storage.load_state()
         courses = state["courses"]
         settings = state["settings"]
+        lang = settings.get("language", "en")
 
         name = str(course_data.get("name", "")).strip()
         if not name:
-            raise ValueError("Course name is required.")
+            raise ValueError(_msg(lang, "Course name is required.", "请输入课程名称。"))
 
         semester = str(course_data.get("semester", "Y1S1")).strip() or "Y1S1"
-        credit = _parse_number(course_data.get("credit"), "Credits")
-        if credit <= 0 or credit > 100:
-            raise ValueError("Credits must be between 0 and 100.")
+        credit = _parse_number(course_data.get("credit"), _msg(lang, "Credits", "学分"), lang)
+        if credit < 0 or credit > 100:
+            raise ValueError(_msg(lang, "Credits must be between 0 and 100.", "学分必须在 0 到 100 之间。"))
 
         items = []
         for idx, raw_item in enumerate(course_data.get("items", []), start=1):
@@ -92,14 +97,14 @@ class Api:
             if not item_name and (w_raw is None or w_raw == "") and (s_raw is None or s_raw == ""):
                 continue
             if not item_name:
-                raise ValueError(f"Assessment #{idx} needs a name.")
+                raise ValueError(_msg(lang, f"Assessment #{idx} needs a name.", f"第 {idx} 个评分项缺少名称。"))
 
-            weight = _parse_number(w_raw, f"'{item_name}' weight")
-            score = _parse_number(s_raw, f"'{item_name}' score")
+            weight = _parse_number(w_raw, _msg(lang, f"'{item_name}' weight", f"{item_name} 的权重"), lang)
+            score = _parse_number(s_raw, _msg(lang, f"'{item_name}' score", f"{item_name} 的分数"), lang)
             if weight <= 0 or weight > 1.0001:
-                raise ValueError(f"Weight for '{item_name}' must be between 1% and 100%.")
+                raise ValueError(_msg(lang, f"Weight for '{item_name}' must be between 1% and 100%.", f"「{item_name}」的权重必须在 1% 到 100% 之间。"))
             if score < 0 or score > 100:
-                raise ValueError(f"Score for '{item_name}' must be between 0 and 100.")
+                raise ValueError(_msg(lang, f"Score for '{item_name}' must be between 0 and 100.", f"「{item_name}」的分数必须在 0 到 100 之间。"))
 
             items.append({
                 "item_name": item_name,
@@ -109,7 +114,8 @@ class Api:
 
         total_weight = round(sum(i["weight"] for i in items), 4)
         if total_weight > 1.0001:
-            raise ValueError(f"Total weight ({round(total_weight * 100, 1)}%) exceeds 100%.")
+            pct = round(total_weight * 100, 1)
+            raise ValueError(_msg(lang, f"Total weight ({pct}%) exceeds 100%.", f"评分项总权重（{pct}%）超过了 100%。"))
 
         course_id = course_data.get("id") or f"c_{uuid.uuid4().hex[:8]}"
         new_course = {
@@ -137,9 +143,20 @@ class Api:
 
     def update_settings(self, target_wam: float, total_credits: float) -> dict:
         state = storage.load_state()
+        lang = state["settings"].get("language", "en")
         new_settings = {
-            "target_wam": _parse_number(target_wam, "Target WAM"),
-            "total_credits": _parse_number(total_credits, "Total Credits"),
+            **state["settings"],
+            "target_wam": _parse_number(target_wam, _msg(lang, "Target WAM", "目标 WAM"), lang),
+            "total_credits": _parse_number(total_credits, _msg(lang, "Total Credits", "学位总学分"), lang),
+        }
+        storage.save_state(state["courses"], new_settings)
+        return self.get_dashboard()
+
+    def set_language(self, language: str) -> dict:
+        state = storage.load_state()
+        new_settings = {
+            **state["settings"],
+            "language": language,
         }
         storage.save_state(state["courses"], new_settings)
         return self.get_dashboard()
@@ -195,9 +212,12 @@ class Api:
             settings = storage.load_state()["settings"]
         elif isinstance(raw, dict) and isinstance(raw.get("courses"), list):
             courses = [storage.normalize_course(c) for c in raw["courses"]]
-            settings = raw.get("settings") or storage.load_state()["settings"]
+            current_settings = storage.load_state()["settings"]
+            imported_settings = raw.get("settings")
+            settings = {**current_settings, **imported_settings} if isinstance(imported_settings, dict) else current_settings
         else:
-            raise ValueError("Invalid backup file format.")
+            lang = storage.load_state()["settings"].get("language", "en")
+            raise ValueError(_msg(lang, "Invalid backup file format.", "备份文件格式无效。"))
 
         storage.save_state(courses, settings)
         return {"ok": True, "dashboard": self.get_dashboard()}

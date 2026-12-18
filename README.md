@@ -1,47 +1,67 @@
-# My GPA Tracker
+# UniMelb WAM Tracker
 
-A lightweight command-line tool built with Python to track university course grades, calculate your overall average, and simulate target scores for remaining courses.
+A lightweight, offline-first macOS desktop application built specifically for University of Melbourne students to track WAM (Weighted Average Mark), monitor in-progress courses in real time, and simulate degree and single-course score targets.
 
 ## Features
 
-- **View Grades & Overall Average**: Displays each course's grading breakdown, weighted course score, and overall average across all recorded courses.
-- **Add Course with Validation**: Supports adding custom grading items (e.g., Homework, Midterm, Final) with input validation for item weights `(0, 1]`, scores `[0, 100]`, and total course weight (`1.0`).
-- **Target Score Simulator**: Calculates the required average score across remaining courses (based on a 24-course degree total) to reach your target overall average, along with the current gap.
-- **Local Persistence**: Automatically loads saved courses from `courses.json` on startup and saves updates on exit.
+- **UniMelb WAM & Grade Bands**: Credit-weighted WAM calculation with official University of Melbourne grade classifications (`H1`, `H2A`, `H2B`, `H3`, `P`, `N`), including support for `0`-credit courses.
+- **Live In-Progress Tracking**: Partially graded courses (`0 < weight < 100%`) are normalized in real time so your current performance immediately reflects in both semester and cumulative WAM.
+- **Dual-Mode Target Simulator**:
+  - **Degree Simulator**: Calculates the required average across remaining degree credits to reach a target WAM (e.g., `H1 · 80`).
+  - **Course Simulator**: Calculates the exact score needed on remaining assessments to hit a target mark in any active course.
+- **Visual Analytics**: Offline inline SVG semester trend chart with a target WAM reference line, degree credit progress bar, and color-coded grade distribution bar.
+- **Bilingual UI (`EN` / `中文`)**: Instant one-click switching between English and Chinese via a lightweight localization pack (`web/i18n.js`), persisted across launches.
+- **Local-First & Safe Storage**: Atomic JSON persistence (`os.replace`) in `~/Library/Application Support/MyGPATracker/data.json`, plus native macOS Save/Open dialogs for JSON backup and restore.
+- **Native macOS Experience**: Follows system Light/Dark mode automatically, supports keyboard shortcuts (`Cmd+N`, `Cmd+S`, `Cmd+Enter`, `Esc`), and packages into a standalone double-clickable `UniMelb WAM.app`.
 
-## How to Run
+## Architecture
 
-Make sure you have **Python 3** installed, then run the following command in the project directory:
+```text
+my_gpa_tracker/
+├── core.py          # Pure Python WAM engine, grading bands, semester grouping, simulators
+├── storage.py       # Atomic local persistence, v1.0 migration, PyInstaller path resolution
+├── app.py           # pywebview native window host & JS <-> Python API bridge
+├── web/
+│   ├── index.html   # Offline frontend layout
+│   ├── styles.css   # Apple-inspired minimal UI with automatic Light/Dark mode
+│   ├── i18n.js      # English & Chinese localization pack
+│   └── app.js       # Dashboard rendering, SVG trend chart, modal CRUD, simulators
+├── assets/
+│   └── AppIcon.icns # macOS application icon
+└── main.py          # Legacy v1.0 CLI version
+```
+
+## Quick Start (Development)
+
+Requires **Python 3.9+** on macOS:
+
+```bash
+python3 -m venv venv
+./venv/bin/pip install pywebview
+./venv/bin/python3 app.py
+```
+
+## Build macOS `.app` Bundle
+
+Package into a standalone `dist/UniMelb WAM.app` (can be dragged into `/Applications` and pinned to the Dock):
+
+```bash
+./venv/bin/pip install pyinstaller
+./venv/bin/pyinstaller \
+  --windowed \
+  --name "UniMelb WAM" \
+  --icon "assets/AppIcon.icns" \
+  --add-data "web:web" \
+  --osx-bundle-identifier "com.blakelei.unimelbwam" \
+  --noconfirm \
+  --clean \
+  app.py
+```
+
+## Legacy CLI (v1.0)
+
+The original command-line prototype is preserved in `main.py`:
 
 ```bash
 python3 main.py
-```
-
-## Data Structure
-
-Courses are stored in `courses.json` as a list of course objects:
-
-```json
-[
-    {
-        "name": "Linear Algebra",
-        "items": [
-            {
-                "item_name": "Final",
-                "weight": 0.6,
-                "score": 80
-            },
-            {
-                "item_name": "Midterm",
-                "weight": 0.25,
-                "score": 90
-            },
-            {
-                "item_name": "Homework",
-                "weight": 0.15,
-                "score": 100
-            }
-        ]
-    }
-]
 ```
