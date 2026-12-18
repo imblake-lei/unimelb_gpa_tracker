@@ -1,5 +1,5 @@
 courses.json
 .DS_Store
 __pycache__/
+venv/
 handover.md
-project_guide.md
