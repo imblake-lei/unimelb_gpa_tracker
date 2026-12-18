@@ -89,6 +89,14 @@ class Api:
         if credit < 0 or credit > 100:
             raise ValueError(_msg(lang, "Credits must be between 0 and 100.", "学分必须在 0 到 100 之间。"))
 
+        raw_final = course_data.get("final_score")
+        final_score = None
+        if raw_final is not None and str(raw_final).strip() != "":
+            final_score = _parse_number(raw_final, _msg(lang, "Course Score", "课程总分"), lang)
+            if final_score < 0 or final_score > 100:
+                raise ValueError(_msg(lang, "Course score must be between 0 and 100.", "课程总分必须在 0 到 100 之间。"))
+            final_score = round(final_score, 2)
+
         items = []
         for idx, raw_item in enumerate(course_data.get("items", []), start=1):
             item_name = str(raw_item.get("item_name", "")).strip()
@@ -123,6 +131,7 @@ class Api:
             "name": name,
             "semester": semester,
             "credit": round(credit, 2),
+            "final_score": final_score,
             "items": items,
         }
 

@@ -38,27 +38,48 @@ def get_unimelb_grade(score: float | None) -> str:
 
 
 def calculate_course_stats(course: dict) -> dict:
-    """Calculate current score, graded weight, and status for a single course.
+    """Calculate current score, graded weight, status, and optional inferred Final score.
 
-    In-progress courses (0 < total_weight < 1.0) are normalized by total_weight
-    so their current performance is tracked live in WAM.
+    If `final_score` (the official overall course mark) is provided, the course is
+    marked Completed with that score, and any remaining ungraded weight (0 < weight < 1)
+    is used to automatically deduce the implied Final exam mark.
+    Otherwise, in-progress courses (0 < total_weight < 1.0) are normalized by
+    total_weight so their current performance is tracked live in WAM.
     """
     items = course.get("items", [])
     total_weight = round(sum(float(item["weight"]) for item in items), 4)
     weighted_sum = sum(float(item["weight"]) * float(item["score"]) for item in items)
 
-    if total_weight <= 0:
+    raw_final = course.get("final_score")
+    final_score = float(raw_final) if raw_final is not None else None
+    inferred_final = None
+
+    if final_score is not None:
+        current_score = round(final_score, 2)
+        status = "Completed"
+        remaining_weight = round(1.0 - total_weight, 4)
+        if total_weight > 0 and remaining_weight > 0.0001:
+            deduced = (final_score - weighted_sum) / remaining_weight
+            inferred_final = {
+                "weight": remaining_weight,
+                "score": round(deduced, 2),
+            }
+        effective_weight = 1.0
+    elif total_weight <= 0:
         current_score = None
         status = "Planned"
+        effective_weight = 0.0
     else:
         current_score = round(weighted_sum / total_weight, 2)
         status = "Completed" if total_weight >= 0.9999 else "In-Progress"
+        effective_weight = round(total_weight, 4)
 
     return {
         "score": current_score,
-        "graded_weight": round(total_weight, 4),
+        "graded_weight": effective_weight,
         "status": status,
         "grade": get_unimelb_grade(current_score),
+        "inferred_final": inferred_final,
     }
 
 
@@ -156,6 +177,9 @@ def simulate_global_target(
 
 def simulate_course_target(course: dict, target_score: float) -> dict:
     """Calculate the score needed on remaining weight to reach target_score."""
+    if course.get("final_score") is not None:
+        return {"status": "already_completed", "required_score": None, "remaining_weight": 0.0}
+
     items = course.get("items", [])
     graded_weight = round(sum(float(item["weight"]) for item in items), 4)
     weighted_sum = sum(float(item["weight"]) * float(item["score"]) for item in items)

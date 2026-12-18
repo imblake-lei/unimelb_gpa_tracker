@@ -46,6 +46,9 @@ function applyStaticTranslations() {
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle);
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
   document.querySelectorAll("#lang-switch .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lang === currentLang);
   });
@@ -225,8 +228,19 @@ function renderSemesters(semesters) {
             ? `<span>${escapeHtml(t("planned"))}</span>`
             : "";
 
+          const inferredHtml = s.inferred_final
+            ? `
+                  <div class="item-line item-auto">
+                    <span class="item-name">${escapeHtml(t("finalAutoLabel"))}</span>
+                    <span class="item-vals">
+                      <span class="item-score">${formatNum(s.inferred_final.score)}</span>
+                      <span class="item-weight">${Math.round(s.inferred_final.weight * 100)}%</span>
+                    </span>
+                  </div>`
+            : "";
+
           const itemsHtml =
-            c.items.length > 0
+            c.items.length > 0 || inferredHtml
               ? `<div class="items-wrap">${c.items
                   .map(
                     (it) => `
@@ -238,7 +252,7 @@ function renderSemesters(semesters) {
                     </span>
                   </div>`
                   )
-                  .join("")}</div>`
+                  .join("")}${inferredHtml}</div>`
               : "";
 
           return `
@@ -382,14 +396,59 @@ function renderAll(data) {
 }
 
 /* Modal & Assessment Rows */
+function updateInferredFinalPreview() {
+  const preview = document.getElementById("inferred-final-row");
+  const finalRaw = document.getElementById("edit-final-score").value.trim();
+  if (finalRaw === "") {
+    preview.style.display = "none";
+    return;
+  }
+  const finalScore = parseFloat(finalRaw);
+  if (Number.isNaN(finalScore) || finalScore < 0 || finalScore > 100) {
+    preview.style.display = "none";
+    return;
+  }
+
+  let totalWeight = 0;
+  let weightedSum = 0;
+  for (const r of document.querySelectorAll("#items-editor .item-edit-row")) {
+    const w = parseFloat(r.querySelector(".it-weight").value);
+    const s = parseFloat(r.querySelector(".it-score").value);
+    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(s)) {
+      totalWeight += w / 100;
+      weightedSum += (w / 100) * s;
+    }
+  }
+
+  const remaining = Math.round((1 - totalWeight) * 10000) / 10000;
+  if (totalWeight <= 0 || remaining <= 0.0001) {
+    preview.style.display = "none";
+    return;
+  }
+
+  const deduced = Math.round(((finalScore - weightedSum) / remaining) * 100) / 100;
+  const remPct = Math.round(remaining * 1000) / 10;
+  preview.style.display = "grid";
+  preview.innerHTML = `
+    <span class="inferred-final-label">${escapeHtml(t("finalAutoLabel"))}</span>
+    <span class="inferred-final-weight">${remPct}%</span>
+    <span class="inferred-final-score">${formatNum(deduced)}</span>
+    <span></span>
+  `;
+}
+
 function updateWeightPill() {
   const weights = Array.from(document.querySelectorAll("#items-editor .it-weight")).map(
     (el) => parseFloat(el.value) || 0
   );
   const sum = Math.round(weights.reduce((a, b) => a + b, 0) * 10) / 10;
   const pill = document.getElementById("weight-pill");
+  const hasFinal = document.getElementById("edit-final-score").value.trim() !== "";
   pill.textContent = `${sum}%`;
-  pill.className = "weight-pill" + (sum > 100.01 ? " over" : Math.abs(sum - 100) < 0.05 ? " done" : "");
+  pill.className =
+    "weight-pill" +
+    (sum > 100.01 ? " over" : Math.abs(sum - 100) < 0.05 || (hasFinal && sum < 100) ? " done" : "");
+  updateInferredFinalPreview();
 }
 
 function addItemRow(name = "", weightPct = "", score = "") {
@@ -407,6 +466,7 @@ function addItemRow(name = "", weightPct = "", score = "") {
     updateWeightPill();
   });
   row.querySelector(".it-weight").addEventListener("input", updateWeightPill);
+  row.querySelector(".it-score").addEventListener("input", updateInferredFinalPreview);
   editor.appendChild(row);
   updateWeightPill();
 }
@@ -426,6 +486,8 @@ function openModal(course = null) {
   document.getElementById("edit-id").value = course ? course.id : "";
   document.getElementById("edit-name").value = course ? course.name : "";
   document.getElementById("edit-credit").value = course ? course.credit : 12.5;
+  document.getElementById("edit-final-score").value =
+    course && course.final_score !== null && course.final_score !== undefined ? course.final_score : "";
 
   const semSelect = document.getElementById("edit-semester");
   const lastSem =
@@ -483,6 +545,7 @@ async function saveCourseFromModal() {
     name: document.getElementById("edit-name").value.trim(),
     semester: document.getElementById("edit-semester").value,
     credit: document.getElementById("edit-credit").value,
+    final_score: document.getElementById("edit-final-score").value.trim(),
     items,
   };
 
@@ -500,6 +563,7 @@ document.getElementById("add-course-btn").addEventListener("click", () => openMo
 document.getElementById("cancel-modal-btn").addEventListener("click", closeModal);
 document.getElementById("add-item-btn").addEventListener("click", () => addItemRow());
 document.getElementById("save-course-btn").addEventListener("click", saveCourseFromModal);
+document.getElementById("edit-final-score").addEventListener("input", updateWeightPill);
 
 document.getElementById("course-modal").addEventListener("click", (e) => {
   if (e.target.id === "course-modal") closeModal();

@@ -39,11 +39,17 @@ def normalize_course(course: dict) -> dict:
             "score": round(float(item["score"]), 2),
         })
 
+    raw_final = course.get("final_score")
+    final_score = None
+    if raw_final is not None and raw_final != "":
+        final_score = max(0.0, min(100.0, round(float(raw_final), 2)))
+
     return {
         "id": str(course.get("id") or f"c_{uuid.uuid4().hex[:8]}"),
         "name": str(course.get("name", "Untitled")).strip() or "Untitled",
         "semester": str(course.get("semester", "Y1S1")).strip() or "Y1S1",
         "credit": max(0.0, float(course.get("credit", core.DEFAULT_CREDIT))),
+        "final_score": final_score,
         "items": items,
     }
 
