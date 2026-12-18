@@ -1,5 +1,6 @@
 let dashboard = null;
 let activeSemesterFilter = "ALL";
+let activeTrendMode = "courses";
 let settingsTimer = null;
 let deleteConfirming = false;
 let toastTimer = null;
@@ -106,10 +107,44 @@ function renderOverview(summary) {
     .join("");
 }
 
+function shortCourseLabel(name) {
+  const trimmed = String(name || "").trim();
+  const codeMatch = trimmed.match(/^([A-Z]{4}\d{5})\b/i);
+  if (codeMatch) return codeMatch[1].toUpperCase();
+  return trimmed.length > 11 ? trimmed.slice(0, 10) + "…" : trimmed;
+}
+
 function renderTrendChart(semesters, targetWam) {
   const section = document.getElementById("trend-section");
-  const valid = semesters.filter((s) => s.wam !== null);
-  if (valid.length === 0) {
+
+  let series = [];
+  if (activeTrendMode === "courses") {
+    for (const sem of semesters) {
+      for (const c of sem.courses) {
+        if (c.stats && c.stats.score !== null) {
+          series.push({
+            label: shortCourseLabel(c.name),
+            tooltip: `${c.name} (${sem.semester}): ${c.stats.score.toFixed(1)}`,
+            val: c.stats.score,
+            semester: sem.semester,
+            grade: c.stats.grade,
+          });
+        }
+      }
+    }
+  } else {
+    series = semesters
+      .filter((s) => s.wam !== null)
+      .map((s) => ({
+        label: s.semester,
+        tooltip: `${s.semester}: ${s.wam.toFixed(2)}`,
+        val: s.wam,
+        semester: s.semester,
+        grade: s.grade,
+      }));
+  }
+
+  if (series.length === 0) {
     section.style.display = "none";
     return;
   }
@@ -120,25 +155,25 @@ function renderTrendChart(semesters, targetWam) {
   });
 
   const width = 920;
-  const height = 148;
-  const padX = 48;
-  const padTop = 26;
-  const padBot = 26;
+  const isCourseMode = activeTrendMode === "courses";
+  const height = isCourseMode ? 176 : 148;
+  const padX = 52;
+  const padTop = isCourseMode ? 32 : 26;
+  const padBot = isCourseMode ? 38 : 26;
   const innerW = width - padX * 2;
   const innerH = height - padTop - padBot;
 
-  const allVals = [...valid.map((s) => s.wam), targetWam];
+  const allVals = [...series.map((p) => p.val), targetWam];
   const minY = Math.max(0, Math.floor((Math.min(...allVals) - 6) / 5) * 5);
   const maxY = Math.min(100, Math.ceil((Math.max(...allVals) + 4) / 5) * 5);
   const spanY = Math.max(10, maxY - minY);
 
   const yPos = (v) => padTop + ((maxY - v) / spanY) * innerH;
 
-  const pts = valid.map((s, i) => ({
-    x: valid.length === 1 ? padX + innerW / 2 : padX + (i / (valid.length - 1)) * innerW,
-    y: yPos(s.wam),
-    label: s.semester,
-    wam: s.wam,
+  const pts = series.map((item, i) => ({
+    x: series.length === 1 ? padX + innerW / 2 : padX + (i / (series.length - 1)) * innerW,
+    y: yPos(item.val),
+    ...item,
   }));
 
   const targetY = yPos(targetWam);
@@ -148,14 +183,46 @@ function renderTrendChart(semesters, targetWam) {
       ? `M ${pts[0].x},${height - padBot} L ${pts.map((p) => `${p.x},${p.y}`).join(" L ")} L ${pts[pts.length - 1].x},${height - padBot} Z`
       : "";
 
+  // Subtle semester dividers & group labels in Courses mode
+  let semDecorations = "";
+  if (isCourseMode) {
+    const groups = [];
+    for (let i = 0; i < pts.length; i++) {
+      const last = groups[groups.length - 1];
+      if (!last || last.semester !== pts[i].semester) {
+        groups.push({ semester: pts[i].semester, startIdx: i, endIdx: i });
+      } else {
+        last.endIdx = i;
+      }
+    }
+    if (groups.length > 1) {
+      semDecorations = groups
+        .map((g, gi) => {
+          const midX = (pts[g.startIdx].x + pts[g.endIdx].x) / 2;
+          let divider = "";
+          if (gi > 0) {
+            const divX = (pts[g.startIdx - 1].x + pts[g.startIdx].x) / 2;
+            divider = `<line x1="${divX}" y1="${padTop - 8}" x2="${divX}" y2="${height - padBot + 4}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="1" />`;
+          }
+          return `${divider}<text x="${midX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-tertiary)">${escapeHtml(g.semester)}</text>`;
+        })
+        .join("");
+    }
+  }
+
+  const labelFontSize = pts.length > 10 ? 9.5 : 10.5;
   const nodes = pts
-    .map(
-      (p) => `
-      <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5" />
-      <text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${p.wam.toFixed(1)}</text>
-      <text x="${p.x}" y="${height - 5}" text-anchor="middle" font-size="11" fill="var(--text-tertiary)">${escapeHtml(p.label)}</text>
-    `
-    )
+    .map((p) => {
+      const dotStroke = isCourseMode && BAND_COLORS[p.grade] ? BAND_COLORS[p.grade] : "var(--accent)";
+      return `
+      <g>
+        <title>${escapeHtml(p.tooltip)}</title>
+        <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--surface)" stroke="${dotStroke}" stroke-width="2.5" />
+        <text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">${p.val.toFixed(1)}</text>
+        <text x="${p.x}" y="${height - (isCourseMode ? 10 : 5)}" text-anchor="middle" font-size="${labelFontSize}" fill="var(--text-tertiary)">${escapeHtml(p.label)}</text>
+      </g>
+    `;
+    })
     .join("");
 
   document.getElementById("trend-chart").innerHTML = `
@@ -166,6 +233,7 @@ function renderTrendChart(semesters, targetWam) {
           <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0"/>
         </linearGradient>
       </defs>
+      ${semDecorations}
       <line x1="${padX}" y1="${targetY}" x2="${width - padX}" y2="${targetY}" stroke="var(--text-tertiary)" stroke-opacity="0.45" stroke-dasharray="4,4" stroke-width="1"/>
       ${areaPath ? `<path d="${areaPath}" fill="url(#wamArea)" />` : ""}
       ${pts.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />` : ""}
@@ -233,7 +301,7 @@ function renderSemesters(semesters) {
                   <div class="item-line item-auto">
                     <span class="item-name">${escapeHtml(t("finalAutoLabel"))}</span>
                     <span class="item-vals">
-                      <span class="item-score">${formatNum(s.inferred_final.score)}</span>
+                      <span class="item-score">${formatNum(s.inferred_final.score)}/100</span>
                       <span class="item-weight">${Math.round(s.inferred_final.weight * 100)}%</span>
                     </span>
                   </div>`
@@ -438,11 +506,13 @@ function updateInferredFinalPreview() {
 
   const deduced = Math.round(((finalScore - weightedSum) / remaining) * 100) / 100;
   const remPct = Math.round(remaining * 1000) / 10;
+  const isInvalid = deduced < 0 || deduced > 100;
   preview.style.display = "grid";
+  preview.classList.toggle("invalid", isInvalid);
   preview.innerHTML = `
     <span class="inferred-final-label">${escapeHtml(t("finalAutoLabel"))}</span>
     <span class="inferred-final-weight">${remPct}%</span>
-    <span class="inferred-final-score">${formatNum(deduced)}</span>
+    <span class="inferred-final-score">${formatNum(deduced)} / 100${isInvalid ? ` · ${escapeHtml(t("finalOutOfRange"))}` : ""}</span>
     <span></span>
   `;
 }
@@ -629,6 +699,16 @@ document.getElementById("sim-tabs").addEventListener("click", (e) => {
   const tab = btn.dataset.tab;
   document.getElementById("panel-global").style.display = tab === "global" ? "block" : "none";
   document.getElementById("panel-course").style.display = tab === "course" ? "block" : "none";
+});
+
+document.getElementById("trend-tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn || !dashboard) return;
+  activeTrendMode = btn.dataset.mode;
+  document.querySelectorAll("#trend-tabs .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === activeTrendMode);
+  });
+  renderTrendChart(dashboard.semesters, dashboard.settings.target_wam);
 });
 
 document.getElementById("sim-target-wam").addEventListener("input", () => runGlobalSim(true));

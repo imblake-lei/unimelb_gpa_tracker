@@ -462,7 +462,13 @@ input:focus, select:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.trend-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .trend-header .card-label { margin-bottom: 0; }
@@ -739,6 +745,14 @@ input:focus, select:focus {
 .inferred-final-label { color: var(--accent); font-weight: 600; }
 .inferred-final-weight { color: var(--text-tertiary); }
 .inferred-final-score { color: var(--accent); font-weight: 700; }
+.inferred-final-row.invalid {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.inferred-final-row.invalid .inferred-final-label,
+.inferred-final-row.invalid .inferred-final-score {
+  color: var(--danger);
+}
 
 .remove-btn {
   width: 28px;

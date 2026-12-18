@@ -104,8 +104,14 @@
 
     <section class="card trend-card" id="trend-section" style="display: none;">
       <div class="trend-header">
-        <div class="card-label" data-i18n="semesterTrend">Semester Trend</div>
-        <span class="trend-target-tag" id="trend-target-tag"></span>
+        <div class="trend-title-wrap">
+          <div class="card-label" data-i18n="trendTitle">Trend</div>
+          <span class="trend-target-tag" id="trend-target-tag"></span>
+        </div>
+        <div class="segmented" id="trend-tabs">
+          <button class="seg-btn active" data-mode="courses" data-i18n="trendCourses">Courses</button>
+          <button class="seg-btn" data-mode="semesters" data-i18n="trendSemesters">Semesters</button>
+        </div>
       </div>
       <div id="trend-chart"></div>
     </section>

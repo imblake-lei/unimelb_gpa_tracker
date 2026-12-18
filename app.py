@@ -140,6 +140,20 @@ class Api:
             pct = round(total_weight * 100, 1)
             raise ValueError(_msg(lang, f"Total weight ({pct}%) exceeds 100%.", f"评分项总权重（{pct}%）超过了 100%。"))
 
+        if final_score is not None and total_weight > 0:
+            remaining_weight = round(1.0 - total_weight, 4)
+            if remaining_weight > 0.0001:
+                weighted_sum = sum(i["weight"] * core.item_percentage_score(i) for i in items)
+                deduced_final = round((final_score - weighted_sum) / remaining_weight, 2)
+                if deduced_final < 0 or deduced_final > 100:
+                    raise ValueError(
+                        _msg(
+                            lang,
+                            f"Inferred Final ({deduced_final}/100) must be between 0 and 100. Check Course Mark or assessments.",
+                            f"推算的期末分数（{deduced_final}/100）超出了 0–100 范围，请检查课程总分或平时分。",
+                        )
+                    )
+
         course_id = course_data.get("id") or f"c_{uuid.uuid4().hex[:8]}"
         new_course = {
             "id": course_id,
