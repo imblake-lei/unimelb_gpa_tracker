@@ -1,11 +1,20 @@
 "use client";
 
-import { GraduationCap, TrendingUp, BookOpen } from "lucide-react";
+import {
+  GraduationCap,
+  TrendingUp,
+  BookOpen,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+} from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
 import { getUnimelbGrade } from "@/lib/wam";
+import type { ValidationResult } from "@/lib/validator";
 
 interface WamDashboardProps {
   summary: WamSummary;
+  validation: ValidationResult;
 }
 
 const TARGET_TOTAL_CREDITS = 300;
@@ -33,12 +42,13 @@ function getGradeBadgeStyle(grade: string | null): string {
   }
 }
 
-export function WamDashboard({ summary }: WamDashboardProps) {
+export function WamDashboard({ summary, validation }: WamDashboardProps) {
   const { actualWam, projectedWam, actualGradedCredits, projectedGradedCredits, credits } =
     summary;
   const actualGrade = getUnimelbGrade(actualWam);
   const projectedGrade = getUnimelbGrade(projectedWam);
   const progressPct = Math.min(100, (credits.total / TARGET_TOTAL_CREDITS) * 100);
+  const hasPlannedCourses = credits.total > 0;
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -149,6 +159,56 @@ export function WamDashboard({ summary }: WamDashboardProps) {
             </div>
           </div>
         </div>
+
+        {/* Validation Status Strip */}
+        {hasPlannedCourses && (
+          <div className="mt-3.5 flex flex-col gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {validation.errorCount === 0 && validation.warningCount === 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  All degree, prerequisite &amp; load rules satisfied
+                </span>
+              ) : (
+                <>
+                  {validation.errorCount > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {validation.errorCount}{" "}
+                      {validation.errorCount === 1 ? "Error" : "Errors"}
+                    </span>
+                  )}
+                  {validation.warningCount > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {validation.warningCount}{" "}
+                      {validation.warningCount === 1 ? "Warning" : "Warnings"}
+                    </span>
+                  )}
+                </>
+              )}
+
+              {/* Degree-level issues inline chips */}
+              {validation.degreeIssues.map((issue) => (
+                <span
+                  key={issue.id}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                    issue.severity === "error"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {issue.severity === "error" ? (
+                    <AlertCircle className="h-3 w-3 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                  )}
+                  {issue.message}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );

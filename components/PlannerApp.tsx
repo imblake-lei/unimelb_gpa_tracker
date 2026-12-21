@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Course, GradeStatus, PlannedCourse } from "@/lib/types";
 import { getVisibleSemesters } from "@/lib/semesters";
 import { calculateWamSummary } from "@/lib/wam";
+import { getCourseDependencyChain, validateDegreePlan } from "@/lib/validator";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
 import { CourseCatalog } from "./CourseCatalog";
@@ -16,6 +17,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [plannedCourses, setPlannedCourses] = useState<PlannedCourse[]>([]);
   const [enabledOptionalSemesters, setEnabledOptionalSemesters] = useState<string[]>([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("Y1-S1");
+  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
+  const [allowOverload, setAllowOverload] = useState<boolean>(false);
 
   const visibleSemesters = useMemo(
     () => getVisibleSemesters(enabledOptionalSemesters),
@@ -38,6 +41,19 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const wamSummary = useMemo(
     () => calculateWamSummary(plannedCourses, initialCatalog),
     [plannedCourses, initialCatalog]
+  );
+
+  const validation = useMemo(
+    () => validateDegreePlan(plannedCourses, initialCatalog, { allowOverload }),
+    [plannedCourses, initialCatalog, allowOverload]
+  );
+
+  const dependencyChain = useMemo(
+    () =>
+      selectedCourseCode
+        ? getCourseDependencyChain(selectedCourseCode, initialCatalog)
+        : null,
+    [selectedCourseCode, initialCatalog]
   );
 
   const handleToggleOptionalSemester = (semesterId: string) => {
@@ -76,6 +92,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
   const handleRemoveCourse = (courseCode: string) => {
     setPlannedCourses((prev) => prev.filter((p) => p.courseCode !== courseCode));
+    setSelectedCourseCode((prev) => (prev === courseCode ? null : prev));
+  };
+
+  const handleToggleSelectCourse = (courseCode: string) => {
+    setSelectedCourseCode((prev) => (prev === courseCode ? null : courseCode));
   };
 
   const handleMoveCourse = (courseCode: string, targetSemesterId: string) => {
@@ -100,7 +121,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-100/80 text-slate-900">
-      <WamDashboard summary={wamSummary} />
+      <WamDashboard summary={wamSummary} validation={validation} />
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:items-start">
         <SemesterBoard
@@ -111,6 +132,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           courseMap={courseMap}
           selectedSemesterId={selectedSemesterId}
           onSelectSemester={setSelectedSemesterId}
+          selectedCourseCode={selectedCourseCode}
+          dependencyChain={dependencyChain}
+          onToggleSelectCourse={handleToggleSelectCourse}
+          onClearSelectedCourse={() => setSelectedCourseCode(null)}
+          allowOverload={allowOverload}
+          onToggleAllowOverload={() => setAllowOverload((prev) => !prev)}
+          validation={validation}
           onRemoveCourse={handleRemoveCourse}
           onMoveCourse={handleMoveCourse}
           onUpdateScore={handleUpdateScore}

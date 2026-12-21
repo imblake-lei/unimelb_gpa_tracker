@@ -1,0 +1,383 @@
+import { getSemesterById } from "./semesters";
+import type { Course, PlannedCourse, SemesterSlot } from "./types";
+import { calculateWamSummary } from "./wam";
+
+export const VALIDATION_RULES = {
+  STANDARD_MAX_CREDITS: 50,
+  STANDARD_OVERLOAD_MAX_CREDITS: 62.5,
+  INTENSIVE_MAX_CREDITS: 25,
+  INTENSIVE_OVERLOAD_MAX_CREDITS: 37.5,
+  LEVEL1_MAX_CREDITS: 125,
+  LEVEL3_MIN_CREDITS: 75,
+  LEVEL3_SCIENCE_MIN_CREDITS: 50,
+  BREADTH_MIN_CREDITS: 50,
+  BREADTH_MAX_CREDITS: 75,
+  LEVEL1_BREADTH_MAX_CREDITS: 37.5,
+} as const;
+
+export type ValidationSeverity = "error" | "warning";
+
+export type ValidationScope = "degree" | "semester" | "course";
+
+export type ValidationRuleId =
+  | "SEMESTER_OVERLOAD"
+  | "PREREQUISITE_MISSING"
+  | "PREREQUISITE_ORDER"
+  | "TERM_NOT_OFFERED"
+  | "LEVEL1_MAX_EXCEEDED"
+  | "LEVEL3_MIN_UNMET"
+  | "LEVEL3_SCIENCE_MIN_UNMET"
+  | "BREADTH_MIN_UNMET"
+  | "BREADTH_MAX_EXCEEDED"
+  | "LEVEL1_BREADTH_MAX_EXCEEDED";
+
+export interface ValidationIssue {
+  id: string;
+  ruleId: ValidationRuleId;
+  severity: ValidationSeverity;
+  scope: ValidationScope;
+  message: string;
+  semesterId?: string;
+  courseCode?: string;
+  relatedCourseCodes?: string[];
+}
+
+export interface ValidationResult {
+  isValid: boolean;
+  errorCount: number;
+  warningCount: number;
+  issues: ValidationIssue[];
+  degreeIssues: ValidationIssue[];
+  semesterIssues: Record<string, ValidationIssue[]>;
+  courseIssues: Record<string, ValidationIssue[]>;
+}
+
+export interface ValidatePlanOptions {
+  allowOverload?: boolean;
+}
+
+export interface SemesterCreditLimits {
+  standardMax: number;
+  overloadMax: number;
+  activeMax: number;
+}
+
+export interface CourseDependencyChain {
+  courseCode: string;
+  directPrerequisites: string[];
+  allPrerequisites: string[];
+  directUnlocks: string[];
+  allUnlocks: string[];
+}
+
+export function getSemesterCreditLimits(
+  semester: SemesterSlot,
+  allowOverload = false
+): SemesterCreditLimits {
+  const isIntensive = semester.term === "Summer" || semester.term === "Winter";
+  const standardMax = isIntensive
+    ? VALIDATION_RULES.INTENSIVE_MAX_CREDITS
+    : VALIDATION_RULES.STANDARD_MAX_CREDITS;
+  const overloadMax = isIntensive
+    ? VALIDATION_RULES.INTENSIVE_OVERLOAD_MAX_CREDITS
+    : VALIDATION_RULES.STANDARD_OVERLOAD_MAX_CREDITS;
+
+  return {
+    standardMax,
+    overloadMax,
+    activeMax: allowOverload ? overloadMax : standardMax,
+  };
+}
+
+export function validateDegreePlan(
+  plannedCourses: PlannedCourse[],
+  courseCatalog: Course[],
+  options: ValidatePlanOptions = {}
+): ValidationResult {
+  const allowOverload = options.allowOverload ?? false;
+  const courseMap = new Map<string, Course>();
+  for (const course of courseCatalog) {
+    courseMap.set(course.code, course);
+  }
+
+  const issues: ValidationIssue[] = [];
+  const degreeIssues: ValidationIssue[] = [];
+  const semesterIssues: Record<string, ValidationIssue[]> = {};
+  const courseIssues: Record<string, ValidationIssue[]> = {};
+
+  const addIssue = (issue: ValidationIssue) => {
+    issues.push(issue);
+    if (issue.scope === "degree") {
+      degreeIssues.push(issue);
+    } else if (issue.scope === "semester" && issue.semesterId) {
+      if (!semesterIssues[issue.semesterId]) {
+        semesterIssues[issue.semesterId] = [];
+      }
+      semesterIssues[issue.semesterId].push(issue);
+    } else if (issue.scope === "course" && issue.courseCode) {
+      if (!courseIssues[issue.courseCode]) {
+        courseIssues[issue.courseCode] = [];
+      }
+      courseIssues[issue.courseCode].push(issue);
+    }
+  };
+
+  if (plannedCourses.length === 0) {
+    return {
+      isValid: true,
+      errorCount: 0,
+      warningCount: 0,
+      issues,
+      degreeIssues,
+      semesterIssues,
+      courseIssues,
+    };
+  }
+
+  // Index planned courses by code -> SemesterSlot, and sum credits per semester
+  const plannedSemesterByCode = new Map<string, SemesterSlot>();
+  const creditsBySemester = new Map<string, number>();
+
+  for (const planned of plannedCourses) {
+    const course = courseMap.get(planned.courseCode);
+    const semester = getSemesterById(planned.semesterId);
+    if (!course || !semester) continue;
+
+    plannedSemesterByCode.set(course.code, semester);
+    creditsBySemester.set(
+      semester.id,
+      (creditsBySemester.get(semester.id) ?? 0) + course.credits
+    );
+  }
+
+  // Rule 1: Semester Credit Overload
+  for (const [semesterId, totalCredits] of creditsBySemester.entries()) {
+    const semester = getSemesterById(semesterId);
+    if (!semester) continue;
+
+    const { standardMax, overloadMax } = getSemesterCreditLimits(
+      semester,
+      allowOverload
+    );
+
+    if (!allowOverload && totalCredits > standardMax) {
+      addIssue({
+        id: `overload:${semesterId}`,
+        ruleId: "SEMESTER_OVERLOAD",
+        severity: "error",
+        scope: "semester",
+        semesterId,
+        message: `${semester.label} has ${totalCredits} credits (standard limit is ${standardMax}). Enable Allow Overload (up to ${overloadMax}) or move a course.`,
+      });
+    } else if (allowOverload && totalCredits > overloadMax) {
+      addIssue({
+        id: `overload:${semesterId}`,
+        ruleId: "SEMESTER_OVERLOAD",
+        severity: "error",
+        scope: "semester",
+        semesterId,
+        message: `${semester.label} has ${totalCredits} credits, exceeding the UniMelb overload maximum of ${overloadMax}.`,
+      });
+    } else if (allowOverload && totalCredits > standardMax) {
+      addIssue({
+        id: `overload:${semesterId}`,
+        ruleId: "SEMESTER_OVERLOAD",
+        severity: "warning",
+        scope: "semester",
+        semesterId,
+        message: `Overloading active (${totalCredits} / ${overloadMax} credits; standard limit is ${standardMax}, UniMelb approval required).`,
+      });
+    }
+  }
+
+  // Rule 2: Prerequisite Ordering (DAG) & Rule 3: Term Offering Check
+  for (const planned of plannedCourses) {
+    const course = courseMap.get(planned.courseCode);
+    const semester = getSemesterById(planned.semesterId);
+    if (!course || !semester) continue;
+
+    // Rule 2: Prerequisite Ordering
+    for (const prereqCode of course.prerequisites) {
+      const prereqSemester = plannedSemesterByCode.get(prereqCode);
+      if (!prereqSemester) {
+        addIssue({
+          id: `prereq-missing:${course.code}:${prereqCode}`,
+          ruleId: "PREREQUISITE_MISSING",
+          severity: "error",
+          scope: "course",
+          courseCode: course.code,
+          semesterId: semester.id,
+          relatedCourseCodes: [prereqCode],
+          message: `Missing prerequisite ${prereqCode} (must be completed in an earlier semester).`,
+        });
+      } else if (prereqSemester.order >= semester.order) {
+        addIssue({
+          id: `prereq-order:${course.code}:${prereqCode}`,
+          ruleId: "PREREQUISITE_ORDER",
+          severity: "error",
+          scope: "course",
+          courseCode: course.code,
+          semesterId: semester.id,
+          relatedCourseCodes: [prereqCode],
+          message: `Prerequisite ${prereqCode} is in ${prereqSemester.label}; it must be completed strictly earlier than ${semester.label}.`,
+        });
+      }
+    }
+
+    // Rule 3: Term Offering Check
+    if (
+      course.semesters.length > 0 &&
+      !course.semesters.includes(semester.term)
+    ) {
+      addIssue({
+        id: `term:${course.code}:${semester.id}`,
+        ruleId: "TERM_NOT_OFFERED",
+        severity: "warning",
+        scope: "course",
+        courseCode: course.code,
+        semesterId: semester.id,
+        message: `${course.code} is not typically offered in ${semester.term} (usually offered in ${course.semesters.join(", ")}).`,
+      });
+    }
+  }
+
+  // Rule 4 & Rule 5: Degree-level credit thresholds
+  const { credits } = calculateWamSummary(plannedCourses, courseCatalog);
+
+  // Rule 4: Level Credit Thresholds
+  if (credits.level1 > VALIDATION_RULES.LEVEL1_MAX_CREDITS) {
+    addIssue({
+      id: "degree:level1-max",
+      ruleId: "LEVEL1_MAX_EXCEEDED",
+      severity: "error",
+      scope: "degree",
+      message: `Level 1 total (${credits.level1} credits) exceeds the ${VALIDATION_RULES.LEVEL1_MAX_CREDITS}-credit maximum.`,
+    });
+  }
+
+  if (credits.level3 < VALIDATION_RULES.LEVEL3_MIN_CREDITS) {
+    addIssue({
+      id: "degree:level3-min",
+      ruleId: "LEVEL3_MIN_UNMET",
+      severity: "warning",
+      scope: "degree",
+      message: `Level 3 total (${credits.level3} / ${VALIDATION_RULES.LEVEL3_MIN_CREDITS} credits) has not yet reached the graduation minimum.`,
+    });
+  }
+
+  if (credits.level3Science < VALIDATION_RULES.LEVEL3_SCIENCE_MIN_CREDITS) {
+    addIssue({
+      id: "degree:level3-science-min",
+      ruleId: "LEVEL3_SCIENCE_MIN_UNMET",
+      severity: "warning",
+      scope: "degree",
+      message: `Level 3 Science total (${credits.level3Science} / ${VALIDATION_RULES.LEVEL3_SCIENCE_MIN_CREDITS} credits) has not yet reached the 50-credit minimum.`,
+    });
+  }
+
+  // Rule 5: Breadth Quota
+  if (credits.breadth > VALIDATION_RULES.BREADTH_MAX_CREDITS) {
+    addIssue({
+      id: "degree:breadth-max",
+      ruleId: "BREADTH_MAX_EXCEEDED",
+      severity: "error",
+      scope: "degree",
+      message: `Breadth total (${credits.breadth} credits) exceeds the ${VALIDATION_RULES.BREADTH_MAX_CREDITS}-credit maximum.`,
+    });
+  } else if (credits.breadth < VALIDATION_RULES.BREADTH_MIN_CREDITS) {
+    addIssue({
+      id: "degree:breadth-min",
+      ruleId: "BREADTH_MIN_UNMET",
+      severity: "warning",
+      scope: "degree",
+      message: `Breadth total (${credits.breadth} / ${VALIDATION_RULES.BREADTH_MIN_CREDITS} credits) is below the 50–75 credit requirement.`,
+    });
+  }
+
+  if (credits.level1Breadth > VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS) {
+    addIssue({
+      id: "degree:level1-breadth-max",
+      ruleId: "LEVEL1_BREADTH_MAX_EXCEEDED",
+      severity: "error",
+      scope: "degree",
+      message: `Level 1 Breadth (${credits.level1Breadth} credits) exceeds the ${VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS}-credit maximum.`,
+    });
+  }
+
+  const errorCount = issues.filter((i) => i.severity === "error").length;
+  const warningCount = issues.filter((i) => i.severity === "warning").length;
+
+  return {
+    isValid: errorCount === 0,
+    errorCount,
+    warningCount,
+    issues,
+    degreeIssues,
+    semesterIssues,
+    courseIssues,
+  };
+}
+
+/**
+ * Computes direct and transitive prerequisite (upstream) and unlock (downstream)
+ * course codes for a selected course. Cycle-safe via visited sets.
+ */
+export function getCourseDependencyChain(
+  courseCode: string,
+  courseCatalog: Course[]
+): CourseDependencyChain {
+  const courseMap = new Map<string, Course>();
+  const unlocksMap = new Map<string, string[]>();
+
+  for (const course of courseCatalog) {
+    courseMap.set(course.code, course);
+    for (const prereq of course.prerequisites) {
+      const list = unlocksMap.get(prereq) ?? [];
+      list.push(course.code);
+      unlocksMap.set(prereq, list);
+    }
+  }
+
+  const target = courseMap.get(courseCode);
+  const directPrerequisites = target ? [...target.prerequisites] : [];
+  const directUnlocks = [...(unlocksMap.get(courseCode) ?? [])];
+
+  // BFS upstream for all transitive prerequisites
+  const allPrereqSet = new Set<string>();
+  const prereqQueue = [...directPrerequisites];
+  while (prereqQueue.length > 0) {
+    const current = prereqQueue.shift()!;
+    if (current === courseCode || allPrereqSet.has(current)) continue;
+    allPrereqSet.add(current);
+    const node = courseMap.get(current);
+    if (node) {
+      for (const nextPrereq of node.prerequisites) {
+        if (!allPrereqSet.has(nextPrereq)) {
+          prereqQueue.push(nextPrereq);
+        }
+      }
+    }
+  }
+
+  // BFS downstream for all transitive unlocks
+  const allUnlockSet = new Set<string>();
+  const unlockQueue = [...directUnlocks];
+  while (unlockQueue.length > 0) {
+    const current = unlockQueue.shift()!;
+    if (current === courseCode || allUnlockSet.has(current)) continue;
+    allUnlockSet.add(current);
+    for (const nextUnlock of unlocksMap.get(current) ?? []) {
+      if (!allUnlockSet.has(nextUnlock)) {
+        unlockQueue.push(nextUnlock);
+      }
+    }
+  }
+
+  return {
+    courseCode,
+    directPrerequisites,
+    allPrerequisites: Array.from(allPrereqSet),
+    directUnlocks,
+    allUnlocks: Array.from(allUnlockSet),
+  };
+}
