@@ -1,0 +1,99 @@
+import type { Course, DegreePlan, PlannedCourse } from "./types";
+
+export const STORAGE_KEY = "unimelb-bsc-planner-v2";
+
+export const EMPTY_DEGREE_PLAN: DegreePlan = {
+  plannedCourses: [],
+  enabledOptionalSemesters: [],
+  allowOverload: false,
+  customCourses: [],
+};
+
+function isValidPlannedCourse(item: unknown): item is PlannedCourse {
+  if (!item || typeof item !== "object") return false;
+  const obj = item as Record<string, unknown>;
+  const validScore =
+    obj.score === null ||
+    (typeof obj.score === "number" &&
+      !Number.isNaN(obj.score) &&
+      obj.score >= 0 &&
+      obj.score <= 100);
+
+  return (
+    typeof obj.courseCode === "string" &&
+    obj.courseCode.trim().length > 0 &&
+    typeof obj.semesterId === "string" &&
+    obj.semesterId.trim().length > 0 &&
+    validScore &&
+    (obj.gradeStatus === "actual" || obj.gradeStatus === "expected")
+  );
+}
+
+function isValidCustomCourse(item: unknown): item is Course {
+  if (!item || typeof item !== "object") return false;
+  const obj = item as Record<string, unknown>;
+  return (
+    typeof obj.code === "string" &&
+    obj.code.trim().length > 0 &&
+    typeof obj.name === "string" &&
+    obj.name.trim().length > 0 &&
+    typeof obj.credits === "number" &&
+    obj.credits > 0 &&
+    (obj.level === 1 || obj.level === 2 || obj.level === 3) &&
+    (obj.category === "Science" || obj.category === "Breadth") &&
+    Array.isArray(obj.semesters) &&
+    Array.isArray(obj.prerequisites)
+  );
+}
+
+/**
+ * Validates and normalizes an untrusted JSON object into a safe DegreePlan.
+ * Returns null if the structure is not a valid plan payload.
+ */
+export function parseDegreePlan(raw: unknown): DegreePlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  if (!Array.isArray(obj.plannedCourses)) return null;
+
+  const plannedCourses = obj.plannedCourses.filter(isValidPlannedCourse);
+  const enabledOptionalSemesters = Array.isArray(obj.enabledOptionalSemesters)
+    ? obj.enabledOptionalSemesters.filter(
+        (id): id is string => typeof id === "string"
+      )
+    : [];
+  const allowOverload = Boolean(obj.allowOverload);
+  const customCourses = Array.isArray(obj.customCourses)
+    ? obj.customCourses
+        .filter(isValidCustomCourse)
+        .map((c) => ({ ...c, isCustom: true }))
+    : [];
+
+  return {
+    plannedCourses,
+    enabledOptionalSemesters,
+    allowOverload,
+    customCourses,
+  };
+}
+
+export function loadDegreePlanFromStorage(): DegreePlan | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return parseDegreePlan(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function saveDegreePlanToStorage(plan: DegreePlan): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}

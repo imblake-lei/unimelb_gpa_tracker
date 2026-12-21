@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Plus, Check } from "lucide-react";
+import { Search, Plus, Check, Trash2 } from "lucide-react";
 import type { Course, CourseCategory, CourseLevel, SemesterSlot } from "@/lib/types";
 
 interface CourseCatalogProps {
@@ -11,6 +11,8 @@ interface CourseCatalogProps {
   selectedSemesterId: string;
   onSelectSemester: (semesterId: string) => void;
   onAddCourse: (courseCode: string, semesterId: string) => void;
+  onOpenCustomCourseModal: () => void;
+  onDeleteCustomCourse: (courseCode: string) => void;
 }
 
 export function CourseCatalog({
@@ -20,6 +22,8 @@ export function CourseCatalog({
   selectedSemesterId,
   onSelectSemester,
   onAddCourse,
+  onOpenCustomCourseModal,
+  onDeleteCustomCourse,
 }: CourseCatalogProps) {
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"All" | CourseCategory>("All");
@@ -48,11 +52,21 @@ export function CourseCatalog({
     <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white lg:sticky lg:top-4 lg:h-[calc(100vh-140px)] lg:w-[360px] lg:shrink-0">
       {/* Catalog Header */}
       <div className="border-b border-slate-100 p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">Course Catalog</h2>
-          <span className="text-xs text-slate-400">
-            {filteredCourses.length} / {catalog.length}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">Course Catalog</h2>
+            <span className="text-xs text-slate-400">
+              {filteredCourses.length}/{catalog.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenCustomCourseModal}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#094183]/25 bg-[#094183]/5 px-2.5 py-1 text-xs font-semibold text-[#094183] transition-colors hover:bg-[#094183]/10"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Custom
+          </button>
         </div>
 
         {/* Target Semester Picker */}
@@ -153,6 +167,11 @@ export function CourseCatalog({
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                       L{course.level}
                     </span>
+                    {course.isCustom && (
+                      <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
+                        Custom
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-xs font-medium text-slate-700">
                     {course.name}
@@ -165,28 +184,40 @@ export function CourseCatalog({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isAdded}
-                  onClick={() => onAddCourse(course.code, selectedSemesterId)}
-                  className={`mt-0.5 flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    isAdded
-                      ? "cursor-default bg-emerald-50 text-emerald-700"
-                      : "bg-[#094183] text-white hover:bg-[#073266]"
-                  }`}
-                >
-                  {isAdded ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      Added
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-3.5 w-3.5" />
-                      Add
-                    </>
+                <div className="mt-0.5 flex shrink-0 items-center gap-1">
+                  {course.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCustomCourse(course.code)}
+                      title="Delete custom course"
+                      className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   )}
-                </button>
+                  <button
+                    type="button"
+                    disabled={isAdded}
+                    onClick={() => onAddCourse(course.code, selectedSemesterId)}
+                    className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      isAdded
+                        ? "cursor-default bg-emerald-50 text-emerald-700"
+                        : "bg-[#094183] text-white hover:bg-[#073266]"
+                    }`}
+                  >
+                    {isAdded ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Added
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        Add
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             );
           })

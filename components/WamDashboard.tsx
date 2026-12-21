@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import {
   GraduationCap,
   TrendingUp,
@@ -7,6 +8,11 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  Sparkles,
+  RotateCcw,
+  Download,
+  Upload,
+  X,
 } from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
 import { getUnimelbGrade } from "@/lib/wam";
@@ -15,6 +21,13 @@ import type { ValidationResult } from "@/lib/validator";
 interface WamDashboardProps {
   summary: WamSummary;
   validation: ValidationResult;
+  hasPlannedCourses: boolean;
+  onLoadDemoPlan: () => void;
+  onClearPlan: () => void;
+  onExportJson: () => void;
+  onImportJson: (file: File) => void;
+  statusNotice: { type: "success" | "error"; text: string } | null;
+  onDismissNotice: () => void;
 }
 
 const TARGET_TOTAL_CREDITS = 300;
@@ -42,30 +55,96 @@ function getGradeBadgeStyle(grade: string | null): string {
   }
 }
 
-export function WamDashboard({ summary, validation }: WamDashboardProps) {
+export function WamDashboard({
+  summary,
+  validation,
+  hasPlannedCourses,
+  onLoadDemoPlan,
+  onClearPlan,
+  onExportJson,
+  onImportJson,
+  statusNotice,
+  onDismissNotice,
+}: WamDashboardProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { actualWam, projectedWam, actualGradedCredits, projectedGradedCredits, credits } =
     summary;
   const actualGrade = getUnimelbGrade(actualWam);
   const projectedGrade = getUnimelbGrade(projectedWam);
   const progressPct = Math.min(100, (credits.total / TARGET_TOTAL_CREDITS) * 100);
-  const hasPlannedCourses = credits.total > 0;
 
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          {/* Brand Title */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#094183] text-white shadow-sm">
-              <GraduationCap className="h-5 w-5" />
+          {/* Brand Title + Quick Actions */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#094183] text-white shadow-sm">
+                <GraduationCap className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight text-slate-900">
+                  UniMelb BSc (CS) Course &amp; WAM Planner
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Computing and Software Systems · Interactive Degree Sandbox
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                UniMelb BSc (CS) Course &amp; WAM Planner
-              </h1>
-              <p className="text-xs text-slate-500">
-                Computing and Software Systems · Interactive Degree Sandbox
-              </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onLoadDemoPlan}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#073266]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Load Demo Plan
+              </button>
+
+              <button
+                type="button"
+                onClick={onExportJson}
+                title="Download a backup file of your current plan"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Backup
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Restore a previously saved backup file"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Restore
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    onImportJson(file);
+                  }
+                  e.target.value = "";
+                }}
+              />
+
+              <button
+                type="button"
+                disabled={!hasPlannedCourses}
+                onClick={onClearPlan}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear
+              </button>
             </div>
           </div>
 
@@ -159,6 +238,34 @@ export function WamDashboard({ summary, validation }: WamDashboardProps) {
             </div>
           </div>
         </div>
+
+        {/* Import/Export status notice */}
+        {statusNotice && (
+          <div
+            className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
+              statusNotice.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-rose-200 bg-rose-50 text-rose-800"
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              {statusNotice.type === "success" ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              )}
+              {statusNotice.text}
+            </span>
+            <button
+              type="button"
+              onClick={onDismissNotice}
+              aria-label="Dismiss message"
+              className="rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Validation Status Strip */}
         {hasPlannedCourses && (

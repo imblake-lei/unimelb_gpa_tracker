@@ -1,0 +1,295 @@
+"use client";
+
+import { useState } from "react";
+import { X, Plus } from "lucide-react";
+import type { Course, CourseCategory, CourseLevel, TermType } from "@/lib/types";
+
+const ALL_TERMS: TermType[] = ["S1", "S2", "Summer", "Winter"];
+
+interface CustomCourseModalProps {
+  existingCodes: Set<string>;
+  selectedSemesterLabel: string;
+  onClose: () => void;
+  onCreateCourse: (course: Course, addToCurrentSemester: boolean) => void;
+}
+
+export function CustomCourseModal({
+  existingCodes,
+  selectedSemesterLabel,
+  onClose,
+  onCreateCourse,
+}: CustomCourseModalProps) {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [credits, setCredits] = useState("12.5");
+  const [category, setCategory] = useState<CourseCategory>("Science");
+  const [level, setLevel] = useState<CourseLevel>(1);
+  const [semesters, setSemesters] = useState<TermType[]>(["S1", "S2"]);
+  const [prereqsText, setPrereqsText] = useState("");
+  const [addToBoard, setAddToBoard] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggleTerm = (term: TermType) => {
+    setSemesters((prev) =>
+      prev.includes(term) ? prev.filter((t) => t !== term) : [...prev, term]
+    );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalizedCode = code.trim().toUpperCase().replace(/\s+/g, "");
+    const normalizedName = name.trim();
+    const parsedCredits = Number(credits);
+
+    if (!normalizedCode) {
+      setError("Please enter a course code (e.g. COMP30099).");
+      return;
+    }
+    if (existingCodes.has(normalizedCode)) {
+      setError(`Course code ${normalizedCode} already exists in the catalog.`);
+      return;
+    }
+    if (!normalizedName) {
+      setError("Please enter a course title.");
+      return;
+    }
+    if (Number.isNaN(parsedCredits) || parsedCredits <= 0 || parsedCredits > 100) {
+      setError("Credits must be a positive number (e.g. 12.5 or 25).");
+      return;
+    }
+    if (semesters.length === 0) {
+      setError("Please select at least one offered term.");
+      return;
+    }
+
+    const prerequisites = prereqsText
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter((s) => s.length > 0 && s !== normalizedCode);
+
+    const newCourse: Course = {
+      code: normalizedCode,
+      name: normalizedName,
+      credits: parsedCredits,
+      level,
+      category,
+      semesters,
+      prerequisites: Array.from(new Set(prerequisites)),
+      isCustom: true,
+    };
+
+    onCreateCourse(newCourse, addToBoard);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Add Custom Course
+            </h2>
+            <p className="text-xs text-slate-500">
+              Create an elective, Breadth, or 25-credit capstone subject.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 p-5">
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Course Code *
+              </label>
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setError(null);
+                }}
+                placeholder="e.g. MUSI10001"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 focus:border-[#094183] focus:outline-none"
+                autoFocus
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Credits *
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="100"
+                value={credits}
+                onChange={(e) => {
+                  setCredits(e.target.value);
+                  setError(null);
+                }}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs tabular-nums text-slate-900 focus:border-[#094183] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Course Name *
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              placeholder="e.g. Music Psychology"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-[#094183] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Category
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["Science", "Breadth"] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
+                      category === cat
+                        ? "border-[#094183] bg-[#094183] text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Level
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([1, 2, 3] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setLevel(lvl)}
+                    className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
+                      level === lvl
+                        ? "border-slate-800 bg-slate-800 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    L{lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Offered Terms *
+            </label>
+            <div className="grid grid-cols-4 gap-1.5">
+              {ALL_TERMS.map((term) => {
+                const active = semesters.includes(term);
+                return (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => {
+                      toggleTerm(term);
+                      setError(null);
+                    }}
+                    className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "border-[#094183] bg-[#094183]/10 text-[#094183]"
+                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                    }`}
+                  >
+                    {term}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Prerequisites{" "}
+              <span className="font-normal text-slate-400">
+                (optional, comma-separated codes)
+              </span>
+            </label>
+            <input
+              type="text"
+              value={prereqsText}
+              onChange={(e) => setPrereqsText(e.target.value)}
+              placeholder="e.g. COMP10002, MAST10007"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={addToBoard}
+              onChange={(e) => setAddToBoard(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
+            />
+            <span>
+              Also add directly to <strong>{selectedSemesterLabel}</strong>
+            </span>
+          </label>
+
+          <div className="mt-1 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#073266]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Save Course
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

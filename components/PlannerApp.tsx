@@ -1,13 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Course, GradeStatus, PlannedCourse } from "@/lib/types";
 import { getVisibleSemesters } from "@/lib/semesters";
 import { calculateWamSummary } from "@/lib/wam";
 import { getCourseDependencyChain, validateDegreePlan } from "@/lib/validator";
+import { createDemoDegreePlan } from "@/lib/demoPlan";
+import {
+  loadDegreePlanFromStorage,
+  parseDegreePlan,
+  saveDegreePlanToStorage,
+} from "@/lib/storage";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
 import { CourseCatalog } from "./CourseCatalog";
+import { CustomCourseModal } from "./CustomCourseModal";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -16,9 +23,45 @@ interface PlannerAppProps {
 export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [plannedCourses, setPlannedCourses] = useState<PlannedCourse[]>([]);
   const [enabledOptionalSemesters, setEnabledOptionalSemesters] = useState<string[]>([]);
+  const [customCourses, setCustomCourses] = useState<Course[]>([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("Y1-S1");
   const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
   const [allowOverload, setAllowOverload] = useState<boolean>(false);
+  const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
+  const [statusNotice, setStatusNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [isHydrated, setIsHydrated] = useState<boolean>(false);
+
+  // Hydrate saved plan from localStorage on client mount (avoids SSR mismatch)
+  useEffect(() => {
+    const saved = loadDegreePlanFromStorage();
+    if (saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPlannedCourses(saved.plannedCourses);
+      setEnabledOptionalSemesters(saved.enabledOptionalSemesters);
+      setAllowOverload(saved.allowOverload);
+      setCustomCourses(saved.customCourses);
+    }
+    setIsHydrated(true);
+  }, []);
+
+  // Auto-save whenever plan state changes after hydration
+  useEffect(() => {
+    if (!isHydrated) return;
+    saveDegreePlanToStorage({
+      plannedCourses,
+      enabledOptionalSemesters,
+      allowOverload,
+      customCourses,
+    });
+  }, [isHydrated, plannedCourses, enabledOptionalSemesters, allowOverload, customCourses]);
+
+  const fullCatalog = useMemo(
+    () => [...initialCatalog, ...customCourses],
+    [initialCatalog, customCourses]
+  );
 
   const visibleSemesters = useMemo(
     () => getVisibleSemesters(enabledOptionalSemesters),
@@ -27,11 +70,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
   const courseMap = useMemo(() => {
     const map = new Map<string, Course>();
-    for (const c of initialCatalog) {
+    for (const c of fullCatalog) {
       map.set(c.code, c);
     }
     return map;
-  }, [initialCatalog]);
+  }, [fullCatalog]);
 
   const plannedCodes = useMemo(
     () => new Set(plannedCourses.map((p) => p.courseCode)),
@@ -39,21 +82,21 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   );
 
   const wamSummary = useMemo(
-    () => calculateWamSummary(plannedCourses, initialCatalog),
-    [plannedCourses, initialCatalog]
+    () => calculateWamSummary(plannedCourses, fullCatalog),
+    [plannedCourses, fullCatalog]
   );
 
   const validation = useMemo(
-    () => validateDegreePlan(plannedCourses, initialCatalog, { allowOverload }),
-    [plannedCourses, initialCatalog, allowOverload]
+    () => validateDegreePlan(plannedCourses, fullCatalog, { allowOverload }),
+    [plannedCourses, fullCatalog, allowOverload]
   );
 
   const dependencyChain = useMemo(
     () =>
       selectedCourseCode
-        ? getCourseDependencyChain(selectedCourseCode, initialCatalog)
+        ? getCourseDependencyChain(selectedCourseCode, fullCatalog)
         : null,
-    [selectedCourseCode, initialCatalog]
+    [selectedCourseCode, fullCatalog]
   );
 
   const handleToggleOptionalSemester = (semesterId: string) => {
@@ -119,9 +162,137 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     );
   };
 
+  const handleLoadDemoPlan = () => {
+    if (
+      plannedCourses.length > 0 &&
+      !window.confirm("Replace your current plan with the 300-credit Demo Plan?")
+    ) {
+      return;
+    }
+    const demo = createDemoDegreePlan();
+    setPlannedCourses(demo.plannedCourses);
+    setEnabledOptionalSemesters(demo.enabledOptionalSemesters);
+    setAllowOverload(demo.allowOverload);
+    setSelectedCourseCode(null);
+    setSelectedSemesterId("Y1-S1");
+  };
+
+  const handleClearPlan = () => {
+    if (
+      plannedCourses.length === 0 &&
+      enabledOptionalSemesters.length === 0
+    ) {
+      return;
+    }
+    if (!window.confirm("Clear all planned courses from the board?")) {
+      return;
+    }
+    setPlannedCourses([]);
+    setEnabledOptionalSemesters([]);
+    setAllowOverload(false);
+    setSelectedCourseCode(null);
+    setSelectedSemesterId("Y1-S1");
+  };
+
+  const handleCreateCustomCourse = (
+    course: Course,
+    addToCurrentSemester: boolean
+  ) => {
+    setCustomCourses((prev) => [...prev, course]);
+    if (addToCurrentSemester) {
+      handleAddCourse(course.code, selectedSemesterId);
+    }
+  };
+
+  const handleDeleteCustomCourse = (courseCode: string) => {
+    setCustomCourses((prev) => prev.filter((c) => c.code !== courseCode));
+    setPlannedCourses((prev) =>
+      prev.filter((p) => p.courseCode !== courseCode)
+    );
+    setSelectedCourseCode((prev) => (prev === courseCode ? null : prev));
+  };
+
+  const handleExportJson = () => {
+    const payload = {
+      plannedCourses,
+      enabledOptionalSemesters,
+      allowOverload,
+      customCourses,
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `unimelb-bsc-plan-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setStatusNotice({
+      type: "success",
+      text: `Backup saved (${plannedCourses.length} courses).`,
+    });
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const raw: unknown = JSON.parse(text);
+      const parsed = parseDegreePlan(raw);
+      if (!parsed) {
+        setStatusNotice({
+          type: "error",
+          text: "Invalid backup file: missing expected degree plan data.",
+        });
+        return;
+      }
+
+      setPlannedCourses(parsed.plannedCourses);
+      setEnabledOptionalSemesters(parsed.enabledOptionalSemesters);
+      setAllowOverload(parsed.allowOverload);
+      setCustomCourses(parsed.customCourses);
+      setSelectedCourseCode(null);
+      setSelectedSemesterId("Y1-S1");
+      setStatusNotice({
+        type: "success",
+        text: `Restored ${parsed.plannedCourses.length} courses${
+          parsed.customCourses.length > 0
+            ? ` and ${parsed.customCourses.length} custom course(s)`
+            : ""
+        } from ${file.name}.`,
+      });
+    } catch {
+      setStatusNotice({
+        type: "error",
+        text: "Could not read backup file. Please choose a valid plan backup.",
+      });
+    }
+  };
+
+  const existingCatalogCodes = useMemo(
+    () => new Set(fullCatalog.map((c) => c.code)),
+    [fullCatalog]
+  );
+
+  const selectedSemesterLabel =
+    visibleSemesters.find((s) => s.id === selectedSemesterId)?.label ??
+    "Year 1 · Sem 1";
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-100/80 text-slate-900">
-      <WamDashboard summary={wamSummary} validation={validation} />
+      <WamDashboard
+        summary={wamSummary}
+        validation={validation}
+        hasPlannedCourses={plannedCourses.length > 0}
+        onLoadDemoPlan={handleLoadDemoPlan}
+        onClearPlan={handleClearPlan}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJson}
+        statusNotice={statusNotice}
+        onDismissNotice={() => setStatusNotice(null)}
+      />
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:items-start">
         <SemesterBoard
@@ -146,14 +317,25 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         />
 
         <CourseCatalog
-          catalog={initialCatalog}
+          catalog={fullCatalog}
           plannedCodes={plannedCodes}
           visibleSemesters={visibleSemesters}
           selectedSemesterId={selectedSemesterId}
           onSelectSemester={setSelectedSemesterId}
           onAddCourse={handleAddCourse}
+          onOpenCustomCourseModal={() => setIsCustomModalOpen(true)}
+          onDeleteCustomCourse={handleDeleteCustomCourse}
         />
       </main>
+
+      {isCustomModalOpen && (
+        <CustomCourseModal
+          existingCodes={existingCatalogCodes}
+          selectedSemesterLabel={selectedSemesterLabel}
+          onClose={() => setIsCustomModalOpen(false)}
+          onCreateCourse={handleCreateCustomCourse}
+        />
+      )}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
         Course offerings and prerequisites are for planning reference only — always verify
