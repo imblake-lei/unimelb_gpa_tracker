@@ -1,0 +1,290 @@
+[
+  {
+    "code": "COMP10001",
+    "name": "Foundations of Computing",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "COMP10002",
+    "name": "Foundations of Algorithms",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["COMP10001"]
+  },
+  {
+    "code": "MAST10005",
+    "name": "Calculus 1",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": []
+  },
+  {
+    "code": "MAST10006",
+    "name": "Calculus 2",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": ["MAST10005"]
+  },
+  {
+    "code": "MAST10007",
+    "name": "Linear Algebra",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": ["MAST10005"]
+  },
+  {
+    "code": "MAST10008",
+    "name": "Accelerated Mathematics 1",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": []
+  },
+  {
+    "code": "MAST10009",
+    "name": "Accelerated Mathematics 2",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S2"],
+    "prerequisites": ["MAST10008"]
+  },
+  {
+    "code": "MAST10010",
+    "name": "Data Analysis 1",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S2"],
+    "prerequisites": []
+  },
+  {
+    "code": "PHYC10003",
+    "name": "Physics 1",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": []
+  },
+  {
+    "code": "SCIE10005",
+    "name": "Today's Science, Tomorrow's World",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": []
+  },
+  {
+    "code": "COMP20007",
+    "name": "Design of Algorithms",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": ["COMP10002"]
+  },
+  {
+    "code": "COMP20003",
+    "name": "Algorithms and Data Structures",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S2"],
+    "prerequisites": ["COMP10002"]
+  },
+  {
+    "code": "COMP20008",
+    "name": "Elements of Data Processing",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["COMP10002"]
+  },
+  {
+    "code": "SWEN20003",
+    "name": "Object Oriented Software Development",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["COMP10002"]
+  },
+  {
+    "code": "INFO20003",
+    "name": "Database Systems",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["COMP10001"]
+  },
+  {
+    "code": "MAST20004",
+    "name": "Probability",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["MAST10006", "MAST10007"]
+  },
+  {
+    "code": "MAST20005",
+    "name": "Statistics",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S2", "Summer"],
+    "prerequisites": ["MAST20004"]
+  },
+  {
+    "code": "MAST20009",
+    "name": "Vector Calculus",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["MAST10006", "MAST10007"]
+  },
+  {
+    "code": "COMP30022",
+    "name": "IT Project",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S2"],
+    "prerequisites": ["SWEN20003", "INFO20003"]
+  },
+  {
+    "code": "COMP30023",
+    "name": "Computer Systems",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": ["COMP20007"]
+  },
+  {
+    "code": "COMP30024",
+    "name": "Artificial Intelligence",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": ["COMP20007"]
+  },
+  {
+    "code": "COMP30026",
+    "name": "Models of Computation",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S2"],
+    "prerequisites": ["COMP10002"]
+  },
+  {
+    "code": "COMP30027",
+    "name": "Machine Learning",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": ["COMP20008", "MAST20004"]
+  },
+  {
+    "code": "SWEN30006",
+    "name": "Software Modelling and Design",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["SWEN20003"]
+  },
+  {
+    "code": "INFO30005",
+    "name": "Web Information Technologies",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Science",
+    "semesters": ["S1"],
+    "prerequisites": ["INFO20003"]
+  },
+  {
+    "code": "ECON10004",
+    "name": "Introductory Microeconomics",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "FNCE10002",
+    "name": "Principles of Finance",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "BLAW10001",
+    "name": "Principles of Business Law",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "ECON20002",
+    "name": "Intermediate Microeconomics",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "Summer"],
+    "prerequisites": ["ECON10004"]
+  },
+  {
+    "code": "FNCE20005",
+    "name": "Corporate Financial Decision Making",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["FNCE10002"]
+  },
+  {
+    "code": "MGMT20001",
+    "name": "Organisational Behaviour",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "S2"],
+    "prerequisites": []
+  },
+  {
+    "code": "FNCE30001",
+    "name": "Investments",
+    "credits": 12.5,
+    "level": 3,
+    "category": "Breadth",
+    "semesters": ["S1", "S2"],
+    "prerequisites": ["FNCE20005"]
+  }
+]

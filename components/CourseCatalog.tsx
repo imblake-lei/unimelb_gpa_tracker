@@ -1,0 +1,197 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search, Plus, Check } from "lucide-react";
+import type { Course, CourseCategory, CourseLevel, SemesterSlot } from "@/lib/types";
+
+interface CourseCatalogProps {
+  catalog: Course[];
+  plannedCodes: Set<string>;
+  visibleSemesters: SemesterSlot[];
+  selectedSemesterId: string;
+  onSelectSemester: (semesterId: string) => void;
+  onAddCourse: (courseCode: string, semesterId: string) => void;
+}
+
+export function CourseCatalog({
+  catalog,
+  plannedCodes,
+  visibleSemesters,
+  selectedSemesterId,
+  onSelectSemester,
+  onAddCourse,
+}: CourseCatalogProps) {
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"All" | CourseCategory>("All");
+  const [levelFilter, setLevelFilter] = useState<"All" | CourseLevel>("All");
+
+  const filteredCourses = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return catalog.filter((course) => {
+      if (categoryFilter !== "All" && course.category !== categoryFilter) {
+        return false;
+      }
+      if (levelFilter !== "All" && course.level !== levelFilter) {
+        return false;
+      }
+      if (q) {
+        return (
+          course.code.toLowerCase().includes(q) ||
+          course.name.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [catalog, query, categoryFilter, levelFilter]);
+
+  return (
+    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white lg:sticky lg:top-4 lg:h-[calc(100vh-140px)] lg:w-[360px] lg:shrink-0">
+      {/* Catalog Header */}
+      <div className="border-b border-slate-100 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Course Catalog</h2>
+          <span className="text-xs text-slate-400">
+            {filteredCourses.length} / {catalog.length}
+          </span>
+        </div>
+
+        {/* Target Semester Picker */}
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+          <span className="text-xs font-medium text-slate-500">Add to:</span>
+          <select
+            aria-label="Target semester for adding courses"
+            value={selectedSemesterId}
+            onChange={(e) => onSelectSemester(e.target.value)}
+            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-[#094183] focus:border-[#094183] focus:outline-none"
+          >
+            {visibleSemesters.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Search */}
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search code or title (e.g. COMP20007)"
+            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
+          />
+        </div>
+
+        {/* Category & Level Filters */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-1">
+            {(["All", "Science", "Breadth"] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                  categoryFilter === cat
+                    ? "bg-[#094183] text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-1">
+            {(["All", 1, 2, 3] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setLevelFilter(lvl)}
+                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                  levelFilter === lvl
+                    ? "bg-slate-800 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {lvl === "All" ? "All" : `L${lvl}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Scrollable Course List */}
+      <div className="flex-1 divide-y divide-slate-100 overflow-y-auto p-2">
+        {filteredCourses.length === 0 ? (
+          <div className="py-10 text-center text-xs text-slate-400">
+            No matching courses found.
+          </div>
+        ) : (
+          filteredCourses.map((course) => {
+            const isAdded = plannedCodes.has(course.code);
+            return (
+              <div
+                key={course.code}
+                className="flex items-start justify-between gap-2 rounded-lg p-2.5 transition-colors hover:bg-slate-50"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-xs font-bold text-slate-900">
+                      {course.code}
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        course.category === "Science"
+                          ? "bg-blue-50 text-blue-700"
+                          : "bg-teal-50 text-teal-700"
+                      }`}
+                    >
+                      {course.category}
+                    </span>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                      L{course.level}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-medium text-slate-700">
+                    {course.name}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                    <span>Terms: {course.semesters.join(", ")}</span>
+                    {course.prerequisites.length > 0 && (
+                      <span>Prereq: {course.prerequisites.join(", ")}</span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isAdded}
+                  onClick={() => onAddCourse(course.code, selectedSemesterId)}
+                  className={`mt-0.5 flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    isAdded
+                      ? "cursor-default bg-emerald-50 text-emerald-700"
+                      : "bg-[#094183] text-white hover:bg-[#073266]"
+                  }`}
+                >
+                  {isAdded ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Added
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      Add
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </aside>
+  );
+}
