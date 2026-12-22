@@ -79,7 +79,7 @@ export function CourseCatalog({
   }, [catalog, query, categoryFilter, levelFilter]);
 
   return (
-    <aside className="flex w-full flex-col rounded-xl border border-slate-200 bg-white lg:sticky lg:top-4 lg:h-[calc(100vh-140px)] lg:w-[360px] lg:shrink-0">
+    <aside className="flex w-full flex-col rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:sticky lg:top-4 lg:h-[calc(100vh-140px)] lg:w-[368px] lg:shrink-0">
       {/* Catalog Header */}
       <div className="border-b border-slate-100 p-4">
         <div className="flex items-center justify-between gap-2">
@@ -130,18 +130,18 @@ export function CourseCatalog({
           />
         </div>
 
-        {/* Category & Level Filters */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1">
+        {/* Category & Level Filters (Segmented Controls) */}
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100/90 p-0.5">
             {(["All", "Science", "Breadth", "Slots"] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-md py-1 text-[11px] font-semibold transition-all ${
                   categoryFilter === cat
-                    ? "bg-[#094183] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-white text-[#094183] shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {cat === "All"
@@ -153,16 +153,16 @@ export function CourseCatalog({
             ))}
           </div>
 
-          <div className="flex gap-1">
+          <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100/90 p-0.5">
             {(["All", 1, 2, 3] as const).map((lvl) => (
               <button
                 key={lvl}
                 type="button"
                 onClick={() => setLevelFilter(lvl)}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-md py-1 text-[11px] font-semibold transition-all ${
                   levelFilter === lvl
-                    ? "bg-slate-800 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {lvl === "All" ? t.filterAll : `L${lvl}`}

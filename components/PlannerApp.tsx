@@ -576,7 +576,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     "Year 1 · Sem 1";
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100/80 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F6F8FB] text-slate-900">
       <WamDashboard
         locale={locale}
         onToggleLocale={handleToggleLocale}
@@ -706,14 +706,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         </div>
 
         {/* View Mode Switcher: Semester Board vs Dependency Graph */}
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
+        <div className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1">
           <button
             type="button"
             onClick={() => setViewMode("board")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
               viewMode === "board"
-                ? "bg-[#094183] text-white"
-                : "text-slate-600 hover:bg-slate-100"
+                ? "bg-white text-[#094183] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -722,10 +722,10 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           <button
             type="button"
             onClick={() => setViewMode("graph")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
               viewMode === "graph"
-                ? "bg-[#094183] text-white"
-                : "text-slate-600 hover:bg-slate-100"
+                ? "bg-white text-[#094183] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <GitBranch className="h-3.5 w-3.5" />

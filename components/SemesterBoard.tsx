@@ -110,28 +110,33 @@ export function SemesterBoard({
   return (
     <section className="flex flex-1 flex-col gap-4">
       {/* Toolbar: Optional Summer/Winter Terms + Allow Overload Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-            <CalendarPlus className="h-4 w-4 text-[#094183]" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+            <CalendarPlus className="h-3.5 w-3.5 text-[#094183]" />
             <span>{t.optionalTerms}</span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {OPTIONAL_SEMESTERS.map((sem) => {
               const active = enabledSet.has(sem.id);
+              const shortLabel =
+                locale === "zh"
+                  ? `大${sem.year === 1 ? "一" : sem.year === 2 ? "二" : "三"}${sem.term === "Summer" ? "夏" : "冬"}`
+                  : `Y${sem.year} ${sem.term === "Summer" ? "Sum" : "Win"}`;
               return (
                 <button
                   key={sem.id}
                   type="button"
+                  title={sem.label}
                   onClick={() => onToggleOptionalSemester(sem.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-all ${
                     active
-                      ? "border-[#094183] bg-[#094183] text-white"
-                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
+                      ? "border-[#094183] bg-[#094183] text-white shadow-xs"
+                      : "border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
                   }`}
                 >
                   {active ? "− " : "+ "}
-                  {sem.label}
+                  {shortLabel}
                 </button>
               );
             })}
@@ -145,10 +150,10 @@ export function SemesterBoard({
           aria-checked={allowOverload}
           onClick={onToggleAllowOverload}
           title="Standard semesters: 50 → 62.5 pts; Summer/Winter: 25 → 37.5 pts (UniMelb overload cap)"
-          className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+          className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
             allowOverload
               ? "border-amber-300 bg-amber-50 text-amber-900"
-              : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
+              : "border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
           }`}
         >
           <Gauge className="h-3.5 w-3.5" />
@@ -312,24 +317,24 @@ export function SemesterBoard({
                   onAddCourse(catalogCode, semester.id);
                 }
               }}
-              className={`flex min-h-[220px] cursor-pointer flex-col rounded-xl border bg-white transition-all ${
+              className={`flex min-h-[224px] cursor-pointer flex-col rounded-2xl border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all ${
                 isDragOver
                   ? "border-[#094183] bg-[#094183]/[0.03] ring-2 ring-[#094183]/40"
                   : hasSemError
                     ? "border-rose-400 ring-2 ring-rose-100"
                     : isSelected
-                      ? "border-[#094183] ring-2 ring-[#094183]/15"
-                      : "border-slate-200 hover:border-slate-300"
+                      ? "border-[#094183]/70 ring-2 ring-[#094183]/12"
+                      : "border-slate-200/80 hover:border-slate-300"
               }`}
             >
               {/* Semester Header */}
               <div
-                className={`flex items-center justify-between rounded-t-xl border-b px-4 py-3 ${
+                className={`flex items-center justify-between rounded-t-2xl border-b px-4 py-3 ${
                   hasSemError
                     ? "border-rose-200 bg-rose-50/70"
                     : isSelected
-                      ? "border-[#094183]/20 bg-[#094183]/[0.04]"
-                      : "border-slate-100 bg-slate-50/70"
+                      ? "border-[#094183]/15 bg-[#094183]/[0.035]"
+                      : "border-slate-100 bg-slate-50/50"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -381,8 +386,13 @@ export function SemesterBoard({
               {/* Course Cards List */}
               <div className="flex flex-1 flex-col gap-2.5 p-3">
                 {items.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
-                    {t.emptySemesterHint}
+                  <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-200/90 bg-slate-50/40 p-6 text-center transition-colors hover:border-[#094183]/30 hover:bg-[#094183]/[0.015]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-300 shadow-xs ring-1 ring-slate-200/80">
+                      +
+                    </span>
+                    <span className="max-w-[220px] text-xs leading-relaxed text-slate-400">
+                      {t.emptySemesterHint}
+                    </span>
                   </div>
                 ) : (
                   items.map((planned) => {
