@@ -196,6 +196,7 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S2"],
+    "isCore": true,
     "prerequisites": {
       "type": "allOf",
       "rules": [
@@ -212,6 +213,7 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1"],
+    "isCore": true,
     "prerequisites": {
       "type": "anyOf",
       "rules": [
@@ -242,6 +244,7 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S2"],
+    "isCore": true,
     "prerequisites": {
       "type": "allOf",
       "rules": [
@@ -286,6 +289,7 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1", "S2"],
+    "isCore": true,
     "prerequisites": ["SWEN20003"]
   },
   {
@@ -307,6 +311,15 @@
     "prerequisites": []
   },
   {
+    "code": "ECON10003",
+    "name": "Introductory Macroeconomics",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
     "code": "FNCE10002",
     "name": "Principles of Finance",
     "credits": 12.5,
@@ -316,8 +329,8 @@
     "prerequisites": []
   },
   {
-    "code": "BLAW10001",
-    "name": "Principles of Business Law",
+    "code": "FLTV10010",
+    "name": "Making Movies 1",
     "credits": 12.5,
     "level": 1,
     "category": "Breadth",
@@ -325,26 +338,53 @@
     "prerequisites": []
   },
   {
-    "code": "ECON20002",
-    "name": "Intermediate Microeconomics",
+    "code": "EDUC10057",
+    "name": "Wellbeing, Motivation and Performance",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "CCDP10003",
+    "name": "Video Games: Remaking Reality",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "MUSI20150",
+    "name": "Music and Health",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "MUSI20149",
+    "name": "Music Psychology",
     "credits": 12.5,
     "level": 2,
     "category": "Breadth",
     "semesters": ["S1", "Summer"],
-    "prerequisites": ["ECON10004"]
+    "prerequisites": []
   },
   {
-    "code": "FNCE20005",
-    "name": "Corporate Financial Decision Making",
+    "code": "MUSI20225",
+    "name": "Music, Mind & Wellbeing",
     "credits": 12.5,
     "level": 2,
     "category": "Breadth",
-    "semesters": ["S1", "S2"],
-    "prerequisites": ["FNCE10002"]
+    "semesters": ["S2"],
+    "prerequisites": []
   },
   {
-    "code": "MGMT20001",
-    "name": "Organisational Behaviour",
+    "code": "FLTV20005",
+    "name": "Making Movies 2",
     "credits": 12.5,
     "level": 2,
     "category": "Breadth",
@@ -352,13 +392,22 @@
     "prerequisites": []
   },
   {
-    "code": "FNCE30001",
-    "name": "Investments",
+    "code": "MUSI20164",
+    "name": "Free Play New Music Improvisation Ensemble",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "S2", "Summer"],
+    "prerequisites": []
+  },
+  {
+    "code": "FLTV30022",
+    "name": "Making Movies 3 Practical Production",
     "credits": 12.5,
     "level": 3,
     "category": "Breadth",
-    "semesters": ["S1", "S2"],
-    "prerequisites": ["FNCE20005"]
+    "semesters": ["S1", "S2", "Summer", "Winter"],
+    "prerequisites": []
   },
   {
     "code": "COMP30019",
@@ -483,50 +532,5 @@
     "category": "Science",
     "semesters": ["S1"],
     "prerequisites": []
-  },
-  {
-    "code": "ECON10003",
-    "name": "Introductory Macroeconomics",
-    "credits": 12.5,
-    "level": 1,
-    "category": "Breadth",
-    "semesters": ["S1", "S2", "Summer"],
-    "prerequisites": []
-  },
-  {
-    "code": "ACCT10001",
-    "name": "Accounting Reports and Analysis",
-    "credits": 12.5,
-    "level": 1,
-    "category": "Breadth",
-    "semesters": ["S1", "S2", "Summer"],
-    "prerequisites": []
-  },
-  {
-    "code": "MUSI20150",
-    "name": "Music and Health",
-    "credits": 12.5,
-    "level": 2,
-    "category": "Breadth",
-    "semesters": ["S1", "S2", "Summer"],
-    "prerequisites": []
-  },
-  {
-    "code": "BLAW20001",
-    "name": "Corporate Law",
-    "credits": 12.5,
-    "level": 2,
-    "category": "Breadth",
-    "semesters": ["S1", "S2"],
-    "prerequisites": ["BLAW10001"]
-  },
-  {
-    "code": "ECON30010",
-    "name": "Microeconomics",
-    "credits": 12.5,
-    "level": 3,
-    "category": "Breadth",
-    "semesters": ["S1"],
-    "prerequisites": ["ECON20002"]
   }
 ]

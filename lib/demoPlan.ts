@@ -34,8 +34,8 @@ export function createDemoDegreePlan(): DegreePlan {
       // Year 2 · Sem 2 (50 pts, Expected)
       { courseCode: "COMP20008", semesterId: "Y2-S2", score: 84, gradeStatus: "expected" },
       { courseCode: "MAST20005", semesterId: "Y2-S2", score: 80, gradeStatus: "expected" },
-      { courseCode: "FNCE20005", semesterId: "Y2-S2", score: 79, gradeStatus: "expected" },
-      { courseCode: "MGMT20001", semesterId: "Y2-S2", score: 82, gradeStatus: "expected" },
+      { courseCode: "MUSI20225", semesterId: "Y2-S2", score: 85, gradeStatus: "expected" },
+      { courseCode: "MUSI20150", semesterId: "Y2-S2", score: 86, gradeStatus: "expected" },
 
       // Year 3 · Sem 1 (50 pts, Expected)
       { courseCode: "COMP30023", semesterId: "Y3-S1", score: 85, gradeStatus: "expected" },
@@ -47,7 +47,7 @@ export function createDemoDegreePlan(): DegreePlan {
       { courseCode: "COMP30022", semesterId: "Y3-S2", score: 87, gradeStatus: "expected" },
       { courseCode: "COMP30026", semesterId: "Y3-S2", score: 82, gradeStatus: "expected" },
       { courseCode: "SWEN30006", semesterId: "Y3-S2", score: 85, gradeStatus: "expected" },
-      { courseCode: "FNCE30001", semesterId: "Y3-S2", score: 81, gradeStatus: "expected" },
+      { courseCode: "FLTV30022", semesterId: "Y3-S2", score: 84, gradeStatus: "expected" },
     ],
   };
 }

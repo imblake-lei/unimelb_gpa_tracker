@@ -410,6 +410,11 @@ export function DependencyGraphView({
                     {node.course.code}
                   </span>
                   <div className="flex items-center gap-1">
+                    {node.course.isCore && (
+                      <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800">
+                        {t.coreBadge}
+                      </span>
+                    )}
                     {hasError && (
                       <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
                     )}

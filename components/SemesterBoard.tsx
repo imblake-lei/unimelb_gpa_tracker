@@ -502,6 +502,11 @@ export function SemesterBoard({
                               <span className="font-mono text-xs font-bold text-slate-900">
                                 {course.code}
                               </span>
+                              {course.isCore && (
+                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-300/70">
+                                  {t.coreBadge}
+                                </span>
+                              )}
                               {isPlaceholder && (
                                 <span className="rounded border border-dashed border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                                   {t.slotBadge}

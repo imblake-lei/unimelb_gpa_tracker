@@ -32,6 +32,8 @@ export interface Course {
   prerequisites: CoursePrerequisites;
   corequisites?: string[];
   antirequisites?: string[];
+  /** True for mandatory Computing & Software Systems major core subjects. */
+  isCore?: boolean;
   syncedYear?: number;
   isCustom?: boolean;
   isPlaceholder?: boolean;

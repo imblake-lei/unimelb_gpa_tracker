@@ -34,7 +34,7 @@ export function CourseCatalog({
   const t = UI_TEXT[locale];
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<
-    "All" | CourseCategory | "Slots"
+    "All" | "Core" | CourseCategory | "Slots"
   >("All");
   const [levelFilter, setLevelFilter] = useState<"All" | CourseLevel>("All");
 
@@ -57,7 +57,9 @@ export function CourseCatalog({
   const filteredCourses = useMemo(() => {
     const q = query.trim().toLowerCase();
     return catalog.filter((course) => {
-      if (categoryFilter === "Slots") {
+      if (categoryFilter === "Core") {
+        if (!course.isCore) return false;
+      } else if (categoryFilter === "Slots") {
         if (!course.isPlaceholder) return false;
       } else if (
         categoryFilter !== "All" &&
@@ -132,25 +134,31 @@ export function CourseCatalog({
 
         {/* Category & Level Filters (Segmented Controls) */}
         <div className="mt-2.5 flex flex-col gap-1.5">
-          <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100/90 p-0.5">
-            {(["All", "Science", "Breadth", "Slots"] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-md py-1 text-[11px] font-semibold transition-all ${
-                  categoryFilter === cat
-                    ? "bg-white text-[#094183] shadow-xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {cat === "All"
-                  ? t.filterAll
-                  : cat === "Slots"
-                    ? t.filterSlots
-                    : cat}
-              </button>
-            ))}
+          <div className="grid grid-cols-5 gap-0.5 rounded-lg bg-slate-100/90 p-0.5">
+            {(["All", "Core", "Science", "Breadth", "Slots"] as const).map(
+              (cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`rounded-md py-1 text-[11px] font-semibold transition-all ${
+                    categoryFilter === cat
+                      ? cat === "Core"
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "bg-white text-[#094183] shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {cat === "All"
+                    ? t.filterAll
+                    : cat === "Core"
+                      ? t.filterCore
+                      : cat === "Slots"
+                        ? t.filterSlots
+                        : cat}
+                </button>
+              )
+            )}
           </div>
 
           <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-slate-100/90 p-0.5">
@@ -220,6 +228,11 @@ export function CourseCatalog({
                     <span className="font-mono text-xs font-bold text-slate-900">
                       {course.code}
                     </span>
+                    {course.isCore && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-300/70">
+                        {t.coreBadge}
+                      </span>
+                    )}
                     {isPlaceholder && (
                       <span className="rounded border border-dashed border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                         {t.repeatableSlot}

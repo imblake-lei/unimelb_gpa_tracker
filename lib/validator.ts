@@ -8,6 +8,13 @@ import { getSemesterById } from "./semesters";
 import type { Course, PlannedCourse, SemesterSlot } from "./types";
 import { calculateWamSummary } from "./wam";
 
+export const CS_MAJOR_CORE_CODES = [
+  "COMP30023",
+  "SWEN30006",
+  "COMP30026",
+  "COMP30022",
+] as const;
+
 export const VALIDATION_RULES = {
   STANDARD_MAX_CREDITS: 50,
   STANDARD_OVERLOAD_MAX_CREDITS: 62.5,
@@ -39,7 +46,8 @@ export type ValidationRuleId =
   | "LEVEL3_SCIENCE_MIN_UNMET"
   | "BREADTH_MIN_UNMET"
   | "BREADTH_MAX_EXCEEDED"
-  | "LEVEL1_BREADTH_MAX_EXCEEDED";
+  | "LEVEL1_BREADTH_MAX_EXCEEDED"
+  | "CS_MAJOR_CORE_UNMET";
 
 export interface ValidationIssue {
   id: string;
@@ -390,6 +398,24 @@ export function validateDegreePlan(
       scope: "degree",
       message: `Level 1 Breadth (${credits.level1Breadth} credits) exceeds the ${VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS}-credit maximum.`,
     });
+  }
+
+  // Rule 6: CS Major Mandatory Level 3 Core Subjects (Computing & Software Systems)
+  const coreCodes = courseCatalog.filter((c) => c.isCore).map((c) => c.code);
+  if (coreCodes.length > 0) {
+    const missingCoreCodes = coreCodes.filter(
+      (code) => !plannedByCode.has(code) && !waivedCourseSet.has(code)
+    );
+    if (missingCoreCodes.length > 0) {
+      addIssue({
+        id: "degree:cs-major-core",
+        ruleId: "CS_MAJOR_CORE_UNMET",
+        severity: "warning",
+        scope: "degree",
+        relatedCourseCodes: missingCoreCodes,
+        message: `CS Major Core (${coreCodes.length - missingCoreCodes.length}/${coreCodes.length}): still missing ${missingCoreCodes.join(", ")}.`,
+      });
+    }
   }
 
   const errorCount = issues.filter((i) => i.severity === "error").length;

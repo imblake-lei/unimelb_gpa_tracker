@@ -53,8 +53,8 @@ describe("validateDegreePlan", () => {
       // Y2-S2 (50)
       ["COMP20008", "Y2-S2"],
       ["MAST20005", "Y2-S2"],
-      ["FNCE20005", "Y2-S2"],
-      ["MGMT20001", "Y2-S2"],
+      ["MUSI20225", "Y2-S2"],
+      ["MUSI20150", "Y2-S2"],
       // Y3-S1 (50)
       ["COMP30023", "Y3-S1"],
       ["COMP30024", "Y3-S1"],
@@ -64,7 +64,7 @@ describe("validateDegreePlan", () => {
       ["COMP30022", "Y3-S2"],
       ["COMP30026", "Y3-S2"],
       ["SWEN30006", "Y3-S2"],
-      ["FNCE30001", "Y3-S2"],
+      ["FLTV30022", "Y3-S2"],
     ]);
 
     const result = validateDegreePlan(validPlan, catalog);
@@ -147,7 +147,7 @@ describe("validateDegreePlan", () => {
       ["COMP10001", "Y1-Summer"],
       ["ECON10004", "Y1-Summer"],
       ["FNCE10002", "Y1-Summer"],
-      ["BLAW10001", "Y1-Summer"], // 50 credits > 37.5 cap
+      ["FLTV10010", "Y1-Summer"], // 50 credits > 37.5 cap
     ]);
     const overCap = validateDegreePlan(fourSummerCourses, catalog, {
       allowOverload: true,
@@ -259,11 +259,11 @@ describe("validateDegreePlan", () => {
     const overBreadthPlan = makePlan([
       ["ECON10004", "Y1-S1"],
       ["FNCE10002", "Y1-S1"],
-      ["BLAW10001", "Y1-S1"],
+      ["FLTV10010", "Y1-S1"],
       ["MUSI10001", "Y1-S1"], // 50 L1 Breadth > 37.5
-      ["ECON20002", "Y2-S1"],
-      ["FNCE20005", "Y2-S1"],
-      ["MGMT20001", "Y2-S1"], // 87.5 Total Breadth > 75
+      ["MUSI20149", "Y2-S1"],
+      ["MUSI20150", "Y2-S1"],
+      ["FLTV20005", "Y2-S1"], // 87.5 Total Breadth > 75
     ]);
 
     const result = validateDegreePlan(overBreadthPlan, extraCatalog);
@@ -633,7 +633,10 @@ describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisi
     const validation = validateDegreePlan(plan, fullCatalog);
     expect(validation.isValid).toBe(true);
     expect(validation.errorCount).toBe(0);
-    expect(validation.warningCount).toBe(0); // Summer placeholder has no TERM_NOT_OFFERED warning
+    // Only the CS Major Core warning should remain (no TERM_NOT_OFFERED or credit/breadth warnings)
+    expect(
+      validation.issues.every((i) => i.ruleId === "CS_MAJOR_CORE_UNMET")
+    ).toBe(true);
 
     const wam = calculateWamSummary(plan, fullCatalog);
     expect(wam.credits.total).toBe(125);
@@ -674,5 +677,35 @@ describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisi
         waivedPrereqFor: ["COMP30022"],
       }).courseIssues["COMP30022"] ?? []
     ).toHaveLength(0);
+  });
+
+  it("tracks the 4 mandatory CS Major Level 3 Core subjects for graduation", () => {
+    // Only 2 of 4 CS Major Core subjects planned -> warns with missing 2
+    const partialCore = makePlan([
+      ["COMP30023", "Y3-S1"],
+      ["SWEN30006", "Y3-S1"],
+    ]);
+    const partialRes = validateDegreePlan(partialCore, catalog);
+    const coreIssue = partialRes.degreeIssues.find(
+      (i) => i.ruleId === "CS_MAJOR_CORE_UNMET"
+    );
+    expect(coreIssue).toBeDefined();
+    expect(coreIssue?.severity).toBe("warning");
+    expect(coreIssue?.relatedCourseCodes).toEqual(
+      expect.arrayContaining(["COMP30022", "COMP30026"])
+    );
+    expect(coreIssue?.message).toContain("2/4");
+
+    // All 4 CS Major Core subjects planned -> clears CS_MAJOR_CORE_UNMET
+    const allFourCore = makePlan([
+      ["COMP30023", "Y3-S1"],
+      ["SWEN30006", "Y3-S1"],
+      ["COMP30026", "Y3-S2"],
+      ["COMP30022", "Y3-S2"],
+    ]);
+    const fullRes = validateDegreePlan(allFourCore, catalog);
+    expect(
+      fullRes.degreeIssues.some((i) => i.ruleId === "CS_MAJOR_CORE_UNMET")
+    ).toBe(false);
   });
 });
