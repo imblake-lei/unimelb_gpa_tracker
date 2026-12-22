@@ -57,6 +57,11 @@ interface SemesterBoardProps {
   onToggleAllowOverload: () => void;
   waivedCourses: string[];
   waivedPrereqFor: string[];
+  semesterSlotLimits: Record<string, number>;
+  onUpdateSemesterSlotLimit: (
+    semesterId: string,
+    slotLimit: number | undefined
+  ) => void;
   onWaiveCourse: (courseCode: string) => void;
   onRemoveWaivedCourse: (courseCode: string) => void;
   onWaivePrereqFor: (courseCode: string) => void;
@@ -114,6 +119,8 @@ export function SemesterBoard({
   onToggleAllowOverload,
   waivedCourses,
   waivedPrereqFor,
+  semesterSlotLimits,
+  onUpdateSemesterSlotLimit,
   onWaiveCourse,
   onRemoveWaivedCourse,
   onWaivePrereqFor,
@@ -403,10 +410,18 @@ export function SemesterBoard({
                     const maxSlotCount = allowOverload
                       ? defaultSlotCount + 1
                       : defaultSlotCount;
+                    const customCap = semesterSlotLimits[semester.id];
+                    const effectiveSlotCount =
+                      customCap !== undefined
+                        ? Math.min(maxSlotCount, customCap)
+                        : maxSlotCount;
                     const emptySlotCount = Math.max(
                       0,
-                      maxSlotCount - items.length
+                      effectiveSlotCount - items.length
                     );
+                    const totalVisibleSlots = items.length + emptySlotCount;
+                    const canAddMoreSlots = totalVisibleSlots < maxSlotCount;
+                    const canRemoveEmptySlot = totalVisibleSlots > 1;
 
                     return (
                       <div
@@ -461,6 +476,23 @@ export function SemesterBoard({
                             <h3 className="text-xs font-semibold text-slate-700">
                               {getSemesterShortTitle(semester, locale)}
                             </h3>
+                            {canAddMoreSlots && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const nextCap = totalVisibleSlots + 1;
+                                  onUpdateSemesterSlotLimit(
+                                    semester.id,
+                                    nextCap >= maxSlotCount ? undefined : nextCap
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:bg-[#094183]/5 hover:text-[#094183]"
+                              >
+                                <Plus className="h-3 w-3" />
+                                {t.addEmptySlotBtn}
+                              </button>
+                            )}
                             {semester.isOptional && (
                               <button
                                 type="button"
@@ -935,19 +967,46 @@ export function SemesterBoard({
                               const isOverloadSlot =
                                 items.length + idx >= defaultSlotCount;
                               return (
-                                <button
+                                <div
                                   key={`empty-${semester.id}-${idx}`}
-                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onOpenCatalogForSemester(semester.id);
                                   }}
-                                  className={`group flex min-h-[168px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
+                                  role="button"
+                                  tabIndex={0}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      onOpenCatalogForSemester(semester.id);
+                                    }
+                                  }}
+                                  className={`group relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
                                     isOverloadSlot
                                       ? "border-amber-300/80 bg-amber-50/30 text-amber-700 hover:border-amber-400 hover:bg-amber-50/70"
                                       : "border-slate-200/90 bg-slate-50/40 text-slate-400 hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
                                   }`}
                                 >
+                                  {canRemoveEmptySlot && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onUpdateSemesterSlotLimit(
+                                          semester.id,
+                                          Math.max(
+                                            items.length,
+                                            totalVisibleSlots - 1
+                                          )
+                                        );
+                                      }}
+                                      title={t.removeEmptySlotTitle}
+                                      aria-label={t.removeEmptySlotTitle}
+                                      className="absolute right-2 top-2 rounded-md p-1 text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-600 group-hover:text-slate-400"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
                                   <span
                                     className={`flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-2xs ring-1 transition-all ${
                                       isOverloadSlot
@@ -962,7 +1021,7 @@ export function SemesterBoard({
                                       ? t.addOverloadSlot
                                       : t.addSubjectSlot}
                                   </span>
-                                </button>
+                                </div>
                               );
                             }
                           )}

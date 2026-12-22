@@ -128,6 +128,10 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     () => activePlan.waivedPrereqFor ?? [],
     [activePlan.waivedPrereqFor]
   );
+  const semesterSlotLimits = useMemo(
+    () => activePlan.semesterSlotLimits ?? {},
+    [activePlan.semesterSlotLimits]
+  );
 
   const updateActivePlan = (updater: (prev: DegreePlan) => DegreePlan) => {
     setWorkspace((prev) => ({
@@ -285,6 +289,25 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const handleOpenCatalogForSemester = (semesterId: string) => {
     setSelectedSemesterId(semesterId);
     setIsCatalogOpen(true);
+  };
+
+  const handleUpdateSemesterSlotLimit = (
+    semesterId: string,
+    slotLimit: number | undefined
+  ) => {
+    updateActivePlan((prev) => {
+      const nextLimits = { ...(prev.semesterSlotLimits ?? {}) };
+      if (slotLimit === undefined) {
+        delete nextLimits[semesterId];
+      } else {
+        nextLimits[semesterId] = slotLimit;
+      }
+      return {
+        ...prev,
+        semesterSlotLimits:
+          Object.keys(nextLimits).length > 0 ? nextLimits : undefined,
+      };
+    });
   };
 
   const handleToggleOptionalSemester = (semesterId: string) => {
@@ -778,6 +801,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               }
               waivedCourses={waivedCourses}
               waivedPrereqFor={waivedPrereqFor}
+              semesterSlotLimits={semesterSlotLimits}
+              onUpdateSemesterSlotLimit={handleUpdateSemesterSlotLimit}
               onWaiveCourse={handleWaiveCourse}
               onRemoveWaivedCourse={handleRemoveWaivedCourse}
               onWaivePrereqFor={handleWaivePrereqFor}

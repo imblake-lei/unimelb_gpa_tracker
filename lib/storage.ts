@@ -149,6 +149,26 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
       )
     : [];
 
+  let semesterSlotLimits: Record<string, number> | undefined;
+  if (obj.semesterSlotLimits && typeof obj.semesterSlotLimits === "object") {
+    const cleaned: Record<string, number> = {};
+    for (const [key, val] of Object.entries(
+      obj.semesterSlotLimits as Record<string, unknown>
+    )) {
+      if (
+        typeof val === "number" &&
+        Number.isInteger(val) &&
+        val >= 0 &&
+        val <= 6
+      ) {
+        cleaned[key] = val;
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      semesterSlotLimits = cleaned;
+    }
+  }
+
   return {
     plannedCourses,
     enabledOptionalSemesters,
@@ -156,6 +176,7 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
     customCourses,
     waivedCourses,
     waivedPrereqFor,
+    ...(semesterSlotLimits ? { semesterSlotLimits } : {}),
   };
 }
 

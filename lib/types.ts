@@ -83,6 +83,8 @@ export interface DegreePlan {
   waivedCourses?: string[];
   /** Specific courses whose prerequisite/co-requisite checks were manually waived. */
   waivedPrereqFor?: string[];
+  /** Optional custom slot cap per semester (e.g., 1 slot for a 12.5-credit Winter term). */
+  semesterSlotLimits?: Record<string, number>;
 }
 
 export interface NamedDegreePlan {
