@@ -6,8 +6,10 @@ import { extractPrerequisiteCodes } from "@/lib/prerequisites";
 import type { Course, PlannedCourse, SemesterSlot } from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
 import type { CourseDependencyChain, ValidationResult } from "@/lib/validator";
+import { UI_TEXT, type Locale } from "@/lib/i18n";
 
 interface DependencyGraphViewProps {
+  locale: Locale;
   visibleSemesters: SemesterSlot[];
   plannedCourses: PlannedCourse[];
   courseMap: Map<string, Course>;
@@ -47,6 +49,7 @@ interface GraphEdge {
 }
 
 export function DependencyGraphView({
+  locale,
   visibleSemesters,
   plannedCourses,
   courseMap,
@@ -56,6 +59,7 @@ export function DependencyGraphView({
   onToggleSelectCourse,
   onClearSelectedCourse,
 }: DependencyGraphViewProps) {
+  const t = UI_TEXT[locale];
   const { columns, nodes, edges, canvasWidth, canvasHeight } = useMemo(() => {
     const activeSemesters = visibleSemesters.filter((sem) =>
       plannedCourses.some((p) => p.semesterId === sem.id)
@@ -180,12 +184,9 @@ export function DependencyGraphView({
       <div className="flex min-h-[340px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
         <GitBranch className="h-8 w-8 text-slate-300" />
         <p className="mt-2 text-sm font-semibold text-slate-700">
-          No courses in your plan yet
+          {t.dagEmptyTitle}
         </p>
-        <p className="mt-1 text-xs text-slate-400">
-          Add courses from the catalog or click <strong>Load Demo Plan</strong>{" "}
-          to explore the interactive prerequisite DAG graph.
-        </p>
+        <p className="mt-1 text-xs text-slate-400">{t.dagEmptyDesc}</p>
       </div>
     );
   }
@@ -197,23 +198,21 @@ export function DependencyGraphView({
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
             <GitBranch className="h-3.5 w-3.5 text-[#094183]" />
-            Prerequisite DAG Graph
+            {t.dagTitle}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
             <span className="h-0.5 w-4 rounded bg-violet-600" />
-            Prerequisite
+            {t.dagPrereq}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
             <span className="h-0.5 w-4 rounded bg-sky-600" />
-            Co-requisite
+            {t.dagCoreq}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
             <span className="h-0.5 w-4 border-t-2 border-dashed border-rose-600" />
-            Conflict / Order Error
+            {t.dagConflict}
           </span>
-          <span className="text-[11px] text-slate-400">
-            (Click any course to trace its dependency chain)
-          </span>
+          <span className="text-[11px] text-slate-400">{t.dagHint}</span>
         </div>
 
         {selectedCourseCode && (
@@ -223,7 +222,7 @@ export function DependencyGraphView({
             className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
           >
             <X className="h-3 w-3" />
-            Clear {selectedCourseCode}
+            {t.clearSelection} {selectedCourseCode}
           </button>
         )}
       </div>

@@ -28,8 +28,10 @@ import {
   type CourseDependencyChain,
   type ValidationResult,
 } from "@/lib/validator";
+import { UI_TEXT, type Locale } from "@/lib/i18n";
 
 interface SemesterBoardProps {
+  locale: Locale;
   visibleSemesters: SemesterSlot[];
   enabledOptionalSemesters: string[];
   onToggleOptionalSemester: (semesterId: string) => void;
@@ -60,6 +62,7 @@ interface SemesterBoardProps {
 }
 
 export function SemesterBoard({
+  locale,
   visibleSemesters,
   enabledOptionalSemesters,
   onToggleOptionalSemester,
@@ -88,6 +91,7 @@ export function SemesterBoard({
   onOpenReplacePlaceholder,
   onOpenAssessments,
 }: SemesterBoardProps) {
+  const t = UI_TEXT[locale];
   const [dragOverSemesterId, setDragOverSemesterId] = useState<string | null>(
     null
   );
@@ -110,7 +114,7 @@ export function SemesterBoard({
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <CalendarPlus className="h-4 w-4 text-[#094183]" />
-            <span>Optional Terms:</span>
+            <span>{t.optionalTerms}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {OPTIONAL_SEMESTERS.map((sem) => {
@@ -148,7 +152,7 @@ export function SemesterBoard({
           }`}
         >
           <Gauge className="h-3.5 w-3.5" />
-          <span>Allow Overload</span>
+          <span>{t.allowOverload}</span>
           <span
             className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
               allowOverload ? "bg-amber-500" : "bg-slate-300"
@@ -168,14 +172,14 @@ export function SemesterBoard({
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Exemptions / Waivers:
+            {t.exemptionsWaivers}
           </span>
           {waivedCourses.map((code) => (
             <span
               key={`waived-course-${code}`}
               className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
             >
-              Prior study: <strong className="font-mono">{code}</strong>
+              {t.priorStudy} <strong className="font-mono">{code}</strong>
               <button
                 type="button"
                 onClick={() => onRemoveWaivedCourse(code)}
@@ -191,7 +195,7 @@ export function SemesterBoard({
               key={`waived-for-${code}`}
               className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
             >
-              Waived prereq for <strong className="font-mono">{code}</strong>
+              {t.waivedPrereqFor} <strong className="font-mono">{code}</strong>
               <button
                 type="button"
                 onClick={() => onRemoveWaivedPrereqFor(code)}
@@ -217,33 +221,33 @@ export function SemesterBoard({
 
             <span className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800">
               <span className="h-2 w-2 rounded-full bg-violet-500" />
-              Prereq:{" "}
+              {t.prereqLabel}{" "}
               {selectedPrereqText
                 ? selectedPrereqText
                 : dependencyChain.allPrerequisites.length > 0
                   ? dependencyChain.allPrerequisites.join(", ")
-                  : "None"}
+                  : t.none}
             </span>
 
             {dependencyChain.corequisites.length > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
                 <span className="h-2 w-2 rounded-full bg-sky-500" />
-                Co-req: {dependencyChain.corequisites.join(", ")}
+                {t.coreqLabel} {dependencyChain.corequisites.join(", ")}
               </span>
             )}
 
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Unlocks:{" "}
+              {t.unlocksLabel}{" "}
               {dependencyChain.allUnlocks.length > 0
                 ? dependencyChain.allUnlocks.join(", ")
-                : "None"}
+                : t.none}
             </span>
 
             {dependencyChain.antirequisites.length > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
                 <span className="h-2 w-2 rounded-full bg-rose-500" />
-                Cannot combine: {dependencyChain.antirequisites.join(", ")}
+                {t.cannotCombine} {dependencyChain.antirequisites.join(", ")}
               </span>
             )}
           </div>
@@ -254,7 +258,7 @@ export function SemesterBoard({
             className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100"
           >
             <X className="h-3 w-3" />
-            Clear
+            {t.clearSelection}
           </button>
         </div>
       )}
@@ -334,7 +338,7 @@ export function SemesterBoard({
                   </h2>
                   {isSelected && (
                     <span className="rounded-full bg-[#094183] px-2 py-0.5 text-[10px] font-semibold text-white">
-                      Target
+                      {t.targetBadge}
                     </span>
                   )}
                 </div>
@@ -378,7 +382,7 @@ export function SemesterBoard({
               <div className="flex flex-1 flex-col gap-2.5 p-3">
                 {items.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
-                    Click a course from the catalog on the right to add it here
+                    {t.emptySemesterHint}
                   </div>
                 ) : (
                   items.map((planned) => {
@@ -490,7 +494,7 @@ export function SemesterBoard({
                               </span>
                               {isPlaceholder && (
                                 <span className="rounded border border-dashed border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                                  Slot
+                                  {t.slotBadge}
                                 </span>
                               )}
                               <span
@@ -510,27 +514,27 @@ export function SemesterBoard({
                               </span>
                               {isSelectedCard && (
                                 <span className="rounded-full bg-[#094183] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                  Selected
+                                  {t.selectedBadge}
                                 </span>
                               )}
                               {isAntireqCard && (
                                 <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                  Conflict
+                                  {t.conflictBadge}
                                 </span>
                               )}
                               {isCoreqCard && (
                                 <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                  Co-req
+                                  {t.coreqBadge}
                                 </span>
                               )}
                               {isPrereqCard && (
                                 <span className="rounded-full bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                  Prereq
+                                  {t.prereqBadge}
                                 </span>
                               )}
                               {isUnlockCard && (
                                 <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                  Unlocks
+                                  {t.unlocksBadge}
                                 </span>
                               )}
                             </div>
@@ -561,7 +565,7 @@ export function SemesterBoard({
                                 {planned.assessments &&
                                 planned.assessments.length > 0
                                   ? `${gradedAssessmentCount}/${planned.assessments.length}`
-                                  : "Hurdle"}
+                                  : t.hurdleBtn}
                               </button>
                             )}
                             {isPlaceholder && (
@@ -571,11 +575,11 @@ export function SemesterBoard({
                                   e.stopPropagation();
                                   onOpenReplacePlaceholder(itemKey);
                                 }}
-                                title="Replace placeholder with a concrete course"
+                                title={t.replaceBtn}
                                 className="inline-flex items-center gap-1 rounded-md border border-[#094183]/25 bg-[#094183]/5 px-2 py-1 text-[11px] font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15"
                               >
                                 <ArrowRightLeft className="h-3 w-3" />
-                                Replace
+                                {t.replaceBtn}
                               </button>
                             )}
                             <button
@@ -596,9 +600,7 @@ export function SemesterBoard({
                         {isTechnicalFail && (
                           <div className="mt-2 flex items-center gap-1.5 rounded-md bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-800">
                             <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                            <span>
-                              Technical Fail (NH): Hurdle requirement not met
-                            </span>
+                            <span>{t.nhCardBanner}</span>
                           </div>
                         )}
 
@@ -653,8 +655,8 @@ export function SemesterBoard({
                                       className="shrink-0 rounded border border-rose-300 bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 transition-colors hover:bg-white"
                                     >
                                       {singleRelatedCode
-                                        ? `Ignore ${singleRelatedCode}`
-                                        : "Waive"}
+                                        ? `${t.ignoreBtn} ${singleRelatedCode}`
+                                        : t.waiveBtn}
                                     </button>
                                   )}
                                 </div>
@@ -674,7 +676,7 @@ export function SemesterBoard({
                               min={0}
                               max={100}
                               step={1}
-                              placeholder="Score"
+                              placeholder={t.scorePlaceholder}
                               value={planned.score ?? ""}
                               onChange={(e) => {
                                 const raw = e.target.value;
@@ -721,12 +723,12 @@ export function SemesterBoard({
                               {planned.gradeStatus === "actual" ? (
                                 <>
                                   <CheckCircle2 className="h-3 w-3" />
-                                  Actual
+                                  {t.actualStatus}
                                 </>
                               ) : (
                                 <>
                                   <Sparkles className="h-3 w-3" />
-                                  Expected
+                                  {t.expectedStatus}
                                 </>
                               )}
                             </button>

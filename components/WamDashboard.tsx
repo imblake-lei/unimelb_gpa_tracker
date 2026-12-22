@@ -14,12 +14,16 @@ import {
   Upload,
   X,
   Target,
+  Languages,
 } from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
 import { calculateTargetWamRequired, getUnimelbGrade } from "@/lib/wam";
 import type { ValidationResult } from "@/lib/validator";
+import { UI_TEXT, type Locale } from "@/lib/i18n";
 
 interface WamDashboardProps {
+  locale: Locale;
+  onToggleLocale: () => void;
   summary: WamSummary;
   validation: ValidationResult;
   hasPlannedCourses: boolean;
@@ -57,6 +61,8 @@ function getGradeBadgeStyle(grade: string | null): string {
 }
 
 export function WamDashboard({
+  locale,
+  onToggleLocale,
   summary,
   validation,
   hasPlannedCourses,
@@ -67,6 +73,7 @@ export function WamDashboard({
   statusNotice,
   onDismissNotice,
 }: WamDashboardProps) {
+  const t = UI_TEXT[locale];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [targetWamInput, setTargetWamInput] = useState<string>("80");
   const { actualWam, projectedWam, actualGradedCredits, projectedGradedCredits, credits } =
@@ -99,11 +106,9 @@ export function WamDashboard({
               </div>
               <div>
                 <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                  UniMelb BSc (CS) Course &amp; WAM Planner
+                  {t.appTitle}
                 </h1>
-                <p className="text-xs text-slate-500">
-                  Computing and Software Systems · Interactive Degree Sandbox
-                </p>
+                <p className="text-xs text-slate-500">{t.appSubtitle}</p>
               </div>
             </div>
 
@@ -114,27 +119,27 @@ export function WamDashboard({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#073266]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Load Demo Plan
+                {t.loadDemo}
               </button>
 
               <button
                 type="button"
                 onClick={onExportJson}
-                title="Download a backup file of your current plan"
+                title={t.backup}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
               >
                 <Download className="h-3.5 w-3.5" />
-                Backup
+                {t.backup}
               </button>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                title="Restore a previously saved backup file"
+                title={t.restore}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Restore
+                {t.restore}
               </button>
               <input
                 ref={fileInputRef}
@@ -157,7 +162,17 @@ export function WamDashboard({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Clear
+                {t.clear}
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleLocale}
+                title="Switch Language / 切换中英文"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#094183]/25 bg-[#094183]/5 px-2.5 py-1.5 text-xs font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15"
+              >
+                <Languages className="h-3.5 w-3.5" />
+                {locale === "en" ? "中文" : "EN"}
               </button>
             </div>
           </div>
@@ -167,7 +182,9 @@ export function WamDashboard({
             {/* Actual WAM */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">Actual WAM</span>
+                <span className="text-xs font-medium text-slate-500">
+                  {t.actualWam}
+                </span>
                 {actualGrade && (
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getGradeBadgeStyle(
@@ -183,7 +200,7 @@ export function WamDashboard({
                   {formatWam(actualWam)}
                 </span>
                 <span className="text-xs text-slate-400">
-                  {actualGradedCredits} pts graded
+                  {actualGradedCredits} {t.ptsGraded}
                 </span>
               </div>
             </div>
@@ -193,7 +210,7 @@ export function WamDashboard({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
                   <TrendingUp className="h-3.5 w-3.5 text-[#094183]" />
-                  Projected WAM
+                  {t.projectedWam}
                 </span>
                 {projectedGrade && (
                   <span
@@ -210,7 +227,7 @@ export function WamDashboard({
                   {formatWam(projectedWam)}
                 </span>
                 <span className="text-xs text-slate-400">
-                  {projectedGradedCredits} pts total
+                  {projectedGradedCredits} {t.ptsTotal}
                 </span>
               </div>
             </div>
@@ -220,7 +237,7 @@ export function WamDashboard({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
                   <BookOpen className="h-3.5 w-3.5 text-slate-500" />
-                  Total Credits
+                  {t.totalCredits}
                 </span>
                 <span className="text-xs font-semibold tabular-nums text-slate-700">
                   {credits.total} / {TARGET_TOTAL_CREDITS}
@@ -258,7 +275,7 @@ export function WamDashboard({
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
               <Target className="h-3.5 w-3.5 text-[#094183]" />
-              Target WAM Goal:
+              {t.targetWamGoal}
             </span>
             <input
               type="number"
@@ -297,25 +314,28 @@ export function WamDashboard({
               {targetWamResult.status === "achieved" ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Goal reached! (Actual WAM {formatWam(actualWam)})
+                  {t.goalReached} ({t.actualWam} {formatWam(actualWam)})
                 </span>
               ) : targetWamResult.status === "impossible" ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
                   <AlertCircle className="h-3.5 w-3.5" />
-                  Unreachable ({targetWamResult.requiredAverage?.toFixed(1)} avg needed across{" "}
-                  {targetWamResult.remainingCredits} remaining pts)
+                  {t.unreachable} ({targetWamResult.requiredAverage?.toFixed(1)}{" "}
+                  {t.avgUnit} {t.acrossRemaining}{" "}
+                  {targetWamResult.remainingCredits} {t.ptsUnit})
                 </span>
               ) : (
                 <span className="text-slate-600">
-                  Need{" "}
+                  {t.needAvg}{" "}
                   <strong className="font-bold tabular-nums text-[#094183]">
-                    {targetWamResult.requiredAverage?.toFixed(1)} avg
+                    {targetWamResult.requiredAverage?.toFixed(1)} {t.avgUnit}
                   </strong>{" "}
-                  across remaining{" "}
+                  {t.acrossRemaining}{" "}
                   <strong className="tabular-nums">
-                    {targetWamResult.remainingCredits} pts
+                    {targetWamResult.remainingCredits} {t.ptsUnit}
                   </strong>{" "}
-                  ({Math.round(targetWamResult.remainingCredits / 12.5)} standard subjects)
+                  {locale === "en"
+                    ? `(${Math.round(targetWamResult.remainingCredits / 12.5)} ${t.standardSubjects})`
+                    : `· 约 ${Math.round(targetWamResult.remainingCredits / 12.5)} ${t.standardSubjects}`}
                 </span>
               )}
             </div>
@@ -357,7 +377,7 @@ export function WamDashboard({
               {validation.errorCount === 0 && validation.warningCount === 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  All degree, prerequisite &amp; load rules satisfied
+                  {t.allRulesSatisfied}
                 </span>
               ) : (
                 <>
@@ -365,14 +385,18 @@ export function WamDashboard({
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
                       <AlertCircle className="h-3.5 w-3.5" />
                       {validation.errorCount}{" "}
-                      {validation.errorCount === 1 ? "Error" : "Errors"}
+                      {validation.errorCount === 1
+                        ? t.errorSingular
+                        : t.errorPlural}
                     </span>
                   )}
                   {validation.warningCount > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       {validation.warningCount}{" "}
-                      {validation.warningCount === 1 ? "Warning" : "Warnings"}
+                      {validation.warningCount === 1
+                        ? t.warningSingular
+                        : t.warningPlural}
                     </span>
                   )}
                 </>

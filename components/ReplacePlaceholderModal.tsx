@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import { Search, X, ArrowRightLeft } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
+import { UI_TEXT, type Locale } from "@/lib/i18n";
 import type { Course } from "@/lib/types";
 
 interface ReplacePlaceholderModalProps {
+  locale: Locale;
   placeholderCourse: Course;
   semesterLabel: string;
   catalog: Course[];
@@ -15,6 +17,7 @@ interface ReplacePlaceholderModalProps {
 }
 
 export function ReplacePlaceholderModal({
+  locale,
   placeholderCourse,
   semesterLabel,
   catalog,
@@ -22,6 +25,7 @@ export function ReplacePlaceholderModal({
   onReplace,
   onClose,
 }: ReplacePlaceholderModalProps) {
+  const t = UI_TEXT[locale];
   const [query, setQuery] = useState("");
   const [matchSlotOnly, setMatchSlotOnly] = useState(true);
 
@@ -61,15 +65,34 @@ export function ReplacePlaceholderModal({
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <ArrowRightLeft className="h-4 w-4 text-[#094183]" />
-              Replace Placeholder Slot
+              {t.replaceTitle}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Swap{" "}
-              <span className="font-semibold text-slate-700">
-                {placeholderCourse.name}
-              </span>{" "}
-              in <span className="font-semibold text-slate-700">{semesterLabel}</span>{" "}
-              with a concrete course.
+              {locale === "en" ? (
+                <>
+                  {t.replaceSwap}{" "}
+                  <span className="font-semibold text-slate-700">
+                    {placeholderCourse.name}
+                  </span>{" "}
+                  {t.replaceIn}{" "}
+                  <span className="font-semibold text-slate-700">
+                    {semesterLabel}
+                  </span>{" "}
+                  {t.replaceWith}
+                </>
+              ) : (
+                <>
+                  {t.replaceSwap}{" "}
+                  <span className="font-semibold text-slate-700">
+                    {semesterLabel}
+                  </span>{" "}
+                  {t.replaceIn}{" "}
+                  <span className="font-semibold text-slate-700">
+                    {placeholderCourse.name}
+                  </span>{" "}
+                  {t.replaceWith}
+                </>
+              )}
             </p>
           </div>
           <button
@@ -89,7 +112,7 @@ export function ReplacePlaceholderModal({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search course code or title..."
+              placeholder={t.replaceSearchPlaceholder}
               autoFocus
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
             />
@@ -106,7 +129,8 @@ export function ReplacePlaceholderModal({
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                Matching L{placeholderCourse.level} {placeholderCourse.category}
+                {t.matchingPrefix} L{placeholderCourse.level}{" "}
+                {placeholderCourse.category}
               </button>
               <button
                 type="button"
@@ -117,11 +141,11 @@ export function ReplacePlaceholderModal({
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                All Available Courses
+                {t.allAvailableCourses}
               </button>
             </div>
             <span className="text-[11px] text-slate-400">
-              {candidates.length} available
+              {candidates.length} {t.availableSuffix}
             </span>
           </div>
         </div>
@@ -129,14 +153,14 @@ export function ReplacePlaceholderModal({
         <div className="flex-1 divide-y divide-slate-100 overflow-y-auto p-2">
           {candidates.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
-              No unplanned matching courses found.
+              {t.noUnplannedMatches}
               {matchSlotOnly && (
                 <button
                   type="button"
                   onClick={() => setMatchSlotOnly(false)}
                   className="ml-1.5 font-semibold text-[#094183] underline"
                 >
-                  Show all courses
+                  {t.showAllCourses}
                 </button>
               )}
             </div>
@@ -180,7 +204,7 @@ export function ReplacePlaceholderModal({
                     </div>
                   </div>
                   <span className="mt-1 shrink-0 rounded-md bg-[#094183]/10 px-2.5 py-1 text-[11px] font-semibold text-[#094183]">
-                    Select
+                    {t.selectBtn}
                   </span>
                 </button>
               );

@@ -34,6 +34,12 @@ import {
   parseWorkspace,
   saveWorkspaceToStorage,
 } from "@/lib/storage";
+import {
+  UI_TEXT,
+  loadLocaleFromStorage,
+  saveLocaleToStorage,
+  type Locale,
+} from "@/lib/i18n";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
 import { DependencyGraphView } from "./DependencyGraphView";
@@ -68,15 +74,19 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [locale, setLocale] = useState<Locale>("en");
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
 
-  // Hydrate saved multi-plan workspace (or auto-migrate V2 single plan) on mount
+  const t = UI_TEXT[locale];
+
+  // Hydrate saved multi-plan workspace & language preference on mount
   useEffect(() => {
     const saved = loadWorkspaceFromStorage();
     if (saved) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setWorkspace(saved);
     }
+    setLocale(loadLocaleFromStorage());
     setIsHydrated(true);
   }, []);
 
@@ -85,6 +95,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     if (!isHydrated) return;
     saveWorkspaceToStorage(workspace);
   }, [isHydrated, workspace]);
+
+  const handleToggleLocale = () => {
+    setLocale((prev) => {
+      const next: Locale = prev === "en" ? "zh" : "en";
+      saveLocaleToStorage(next);
+      return next;
+    });
+  };
 
   const activeEntry: NamedDegreePlan = useMemo(() => {
     return (
@@ -560,6 +578,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   return (
     <div className="flex min-h-screen flex-col bg-slate-100/80 text-slate-900">
       <WamDashboard
+        locale={locale}
+        onToggleLocale={handleToggleLocale}
         summary={wamSummary}
         validation={validation}
         hasPlannedCourses={plannedCourses.length > 0}
@@ -666,20 +686,20 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               <button
                 type="button"
                 onClick={() => handleCreatePlan(true)}
-                title="Duplicate current plan to compare an alternative"
+                title={t.compareCopy}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-[#094183]"
               >
                 <Copy className="h-3 w-3" />
-                Compare Copy
+                {t.compareCopy}
               </button>
               <button
                 type="button"
                 onClick={() => handleCreatePlan(false)}
-                title="Create a new blank plan"
+                title={t.newPlan}
                 className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white/60 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
               >
                 <Plus className="h-3 w-3" />
-                New Plan
+                {t.newPlan}
               </button>
             </>
           )}
@@ -697,7 +717,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             }`}
           >
             <LayoutGrid className="h-3.5 w-3.5" />
-            Semester Board
+            {t.semesterBoard}
           </button>
           <button
             type="button"
@@ -709,7 +729,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             }`}
           >
             <GitBranch className="h-3.5 w-3.5" />
-            DAG Graph
+            {t.dagGraph}
           </button>
         </div>
       </div>
@@ -718,6 +738,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         <div className="flex-1 min-w-0">
           {viewMode === "board" ? (
             <SemesterBoard
+              locale={locale}
               visibleSemesters={visibleSemesters}
               enabledOptionalSemesters={enabledOptionalSemesters}
               onToggleOptionalSemester={handleToggleOptionalSemester}
@@ -757,6 +778,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             />
           ) : (
             <DependencyGraphView
+              locale={locale}
               visibleSemesters={visibleSemesters}
               plannedCourses={plannedCourses}
               courseMap={courseMap}
@@ -770,6 +792,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         </div>
 
         <CourseCatalog
+          locale={locale}
           catalog={fullCatalog}
           plannedCodes={plannedCodes}
           plannedCounts={plannedCounts}
@@ -784,6 +807,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
       {isCustomModalOpen && (
         <CustomCourseModal
+          locale={locale}
           existingCodes={existingCatalogCodes}
           selectedSemesterLabel={selectedSemesterLabel}
           onClose={() => setIsCustomModalOpen(false)}
@@ -805,6 +829,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             item.semesterId;
           return (
             <ReplacePlaceholderModal
+              locale={locale}
               placeholderCourse={placeholderCourse}
               semesterLabel={semLabel}
               catalog={fullCatalog}
@@ -829,6 +854,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             item.semesterId;
           return (
             <AssessmentModal
+              locale={locale}
               course={course}
               semesterLabel={semLabel}
               initialAssessments={item.assessments}
@@ -845,8 +871,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         })()}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
-        Course offerings and prerequisites are for planning reference only —
-        always verify against the official UniMelb Handbook.
+        {t.footerDisclaimer}
       </footer>
     </div>
   );
