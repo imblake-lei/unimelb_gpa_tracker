@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   GraduationCap,
   TrendingUp,
@@ -13,9 +13,10 @@ import {
   Download,
   Upload,
   X,
+  Target,
 } from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
-import { getUnimelbGrade } from "@/lib/wam";
+import { calculateTargetWamRequired, getUnimelbGrade } from "@/lib/wam";
 import type { ValidationResult } from "@/lib/validator";
 
 interface WamDashboardProps {
@@ -67,11 +68,24 @@ export function WamDashboard({
   onDismissNotice,
 }: WamDashboardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [targetWamInput, setTargetWamInput] = useState<string>("80");
   const { actualWam, projectedWam, actualGradedCredits, projectedGradedCredits, credits } =
     summary;
   const actualGrade = getUnimelbGrade(actualWam);
   const projectedGrade = getUnimelbGrade(projectedWam);
   const progressPct = Math.min(100, (credits.total / TARGET_TOTAL_CREDITS) * 100);
+
+  const parsedTargetWam = Number(targetWamInput);
+  const targetWamResult = useMemo(() => {
+    if (
+      Number.isNaN(parsedTargetWam) ||
+      parsedTargetWam <= 0 ||
+      parsedTargetWam > 100
+    ) {
+      return null;
+    }
+    return calculateTargetWamRequired(summary, parsedTargetWam, TARGET_TOTAL_CREDITS);
+  }, [summary, parsedTargetWam]);
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -237,6 +251,75 @@ export function WamDashboard({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Target WAM Reverse Calculator Bar */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+              <Target className="h-3.5 w-3.5 text-[#094183]" />
+              Target WAM Goal:
+            </span>
+            <input
+              type="number"
+              min={50}
+              max={100}
+              step={0.5}
+              aria-label="Target graduation WAM"
+              value={targetWamInput}
+              onChange={(e) => setTargetWamInput(e.target.value)}
+              className="w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold tabular-nums text-[#094183] focus:border-[#094183] focus:outline-none"
+            />
+            <div className="flex gap-1">
+              {[
+                { label: "H2A (75)", val: "75" },
+                { label: "H1 (80)", val: "80" },
+                { label: "Dean's (85)", val: "85" },
+              ].map((preset) => (
+                <button
+                  key={preset.val}
+                  type="button"
+                  onClick={() => setTargetWamInput(preset.val)}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    targetWamInput === preset.val
+                      ? "bg-[#094183] text-white"
+                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {targetWamResult && (
+            <div className="text-xs">
+              {targetWamResult.status === "achieved" ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Goal reached! (Actual WAM {formatWam(actualWam)})
+                </span>
+              ) : targetWamResult.status === "impossible" ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  Unreachable ({targetWamResult.requiredAverage?.toFixed(1)} avg needed across{" "}
+                  {targetWamResult.remainingCredits} remaining pts)
+                </span>
+              ) : (
+                <span className="text-slate-600">
+                  Need{" "}
+                  <strong className="font-bold tabular-nums text-[#094183]">
+                    {targetWamResult.requiredAverage?.toFixed(1)} avg
+                  </strong>{" "}
+                  across remaining{" "}
+                  <strong className="tabular-nums">
+                    {targetWamResult.remainingCredits} pts
+                  </strong>{" "}
+                  ({Math.round(targetWamResult.remainingCredits / 12.5)} standard subjects)
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Import/Export status notice */}

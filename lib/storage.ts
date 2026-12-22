@@ -1,7 +1,15 @@
 import { isValidCoursePrerequisites } from "./prerequisites";
-import type { AssessmentItem, Course, DegreePlan, PlannedCourse } from "./types";
+import type {
+  AssessmentItem,
+  Course,
+  DegreePlan,
+  MultiPlanWorkspace,
+  NamedDegreePlan,
+  PlannedCourse,
+} from "./types";
 
 export const STORAGE_KEY = "unimelb-bsc-planner-v2";
+export const WORKSPACE_STORAGE_KEY = "unimelb-bsc-workspace-v3";
 
 export const EMPTY_DEGREE_PLAN: DegreePlan = {
   plannedCourses: [],
@@ -167,6 +175,101 @@ export function saveDegreePlanToStorage(plan: DegreePlan): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+export function createDefaultWorkspace(
+  initialPlan: DegreePlan = EMPTY_DEGREE_PLAN
+): MultiPlanWorkspace {
+  return {
+    version: 3,
+    activePlanId: "plan-1",
+    plans: [
+      {
+        id: "plan-1",
+        name: "Main Plan",
+        plan: { ...initialPlan },
+      },
+    ],
+  };
+}
+
+/**
+ * Parses either a V3 MultiPlanWorkspace payload or a legacy V2 single DegreePlan payload.
+ */
+export function parseWorkspace(raw: unknown): MultiPlanWorkspace | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  if (obj.version === 3 && Array.isArray(obj.plans)) {
+    const validPlans: NamedDegreePlan[] = [];
+    for (const item of obj.plans) {
+      if (!item || typeof item !== "object") continue;
+      const p = item as Record<string, unknown>;
+      const parsedPlan = parseDegreePlan(p.plan);
+      if (
+        typeof p.id === "string" &&
+        p.id.trim().length > 0 &&
+        typeof p.name === "string" &&
+        p.name.trim().length > 0 &&
+        parsedPlan
+      ) {
+        validPlans.push({
+          id: p.id,
+          name: p.name.trim(),
+          plan: parsedPlan,
+        });
+      }
+    }
+    if (validPlans.length === 0) return null;
+    const activePlanId =
+      typeof obj.activePlanId === "string" &&
+      validPlans.some((p) => p.id === obj.activePlanId)
+        ? obj.activePlanId
+        : validPlans[0].id;
+    return {
+      version: 3,
+      activePlanId,
+      plans: validPlans,
+    };
+  }
+
+  // Backward-compatible fallback: single V2 DegreePlan
+  const single = parseDegreePlan(raw);
+  if (single) {
+    return createDefaultWorkspace(single);
+  }
+  return null;
+}
+
+export function loadWorkspaceFromStorage(): MultiPlanWorkspace | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v3Raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (v3Raw) {
+      const parsed = parseWorkspace(JSON.parse(v3Raw));
+      if (parsed) return parsed;
+    }
+    // Auto-migrate from V2 single plan if present
+    const legacy = loadDegreePlanFromStorage();
+    if (legacy) {
+      return createDefaultWorkspace(legacy);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveWorkspaceToStorage(workspace: MultiPlanWorkspace): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      WORKSPACE_STORAGE_KEY,
+      JSON.stringify(workspace)
+    );
   } catch {
     // Ignore storage quota / privacy mode errors
   }

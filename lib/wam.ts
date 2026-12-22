@@ -114,3 +114,72 @@ export function calculateWamSummary(
     credits,
   };
 }
+
+export interface TargetWamResult {
+  targetWam: number;
+  remainingCredits: number;
+  totalPoolCredits: number;
+  status: "achieved" | "needed" | "impossible";
+  requiredAverage: number | null;
+}
+
+/**
+ * Reverse-calculates the average score needed across remaining ungraded credits
+ * (relative to 300-credit degree total) to reach a desired graduation WAM.
+ */
+export function calculateTargetWamRequired(
+  summary: WamSummary,
+  targetWam: number,
+  degreeTargetCredits = 300
+): TargetWamResult {
+  const completedCredits = summary.actualGradedCredits;
+  const currentWam = summary.actualWam ?? 0;
+  const totalPoolCredits = Math.max(
+    degreeTargetCredits,
+    summary.credits.total,
+    completedCredits
+  );
+  const remainingCredits = Math.max(0, totalPoolCredits - completedCredits);
+
+  if (remainingCredits <= 0) {
+    return {
+      targetWam,
+      remainingCredits: 0,
+      totalPoolCredits,
+      status: currentWam >= targetWam ? "achieved" : "impossible",
+      requiredAverage: null,
+    };
+  }
+
+  const rawRequired =
+    (targetWam * totalPoolCredits - currentWam * completedCredits) /
+    remainingCredits;
+
+  if (rawRequired <= 0) {
+    return {
+      targetWam,
+      remainingCredits,
+      totalPoolCredits,
+      status: "achieved",
+      requiredAverage: 0,
+    };
+  }
+
+  if (rawRequired > 100) {
+    return {
+      targetWam,
+      remainingCredits,
+      totalPoolCredits,
+      status: "impossible",
+      requiredAverage: Math.round(rawRequired * 10) / 10,
+    };
+  }
+
+  return {
+    targetWam,
+    remainingCredits,
+    totalPoolCredits,
+    status: "needed",
+    requiredAverage: Math.round(rawRequired * 10) / 10,
+  };
+}

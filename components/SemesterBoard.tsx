@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Trash2,
   CalendarPlus,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Calculator,
   ShieldAlert,
+  GripVertical,
 } from "lucide-react";
 import type { Course, GradeStatus, PlannedCourse, SemesterSlot } from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
@@ -50,6 +52,7 @@ interface SemesterBoardProps {
   validation: ValidationResult;
   onRemoveCourse: (itemKey: string) => void;
   onMoveCourse: (itemKey: string, targetSemesterId: string) => void;
+  onAddCourse: (courseCode: string, semesterId: string) => void;
   onUpdateScore: (itemKey: string, score: number | null) => void;
   onUpdateGradeStatus: (itemKey: string, status: GradeStatus) => void;
   onOpenReplacePlaceholder: (itemKey: string) => void;
@@ -79,11 +82,15 @@ export function SemesterBoard({
   validation,
   onRemoveCourse,
   onMoveCourse,
+  onAddCourse,
   onUpdateScore,
   onUpdateGradeStatus,
   onOpenReplacePlaceholder,
   onOpenAssessments,
 }: SemesterBoardProps) {
+  const [dragOverSemesterId, setDragOverSemesterId] = useState<string | null>(
+    null
+  );
   const enabledSet = new Set(enabledOptionalSemesters);
   const prereqSet = new Set(dependencyChain?.allPrerequisites ?? []);
   const unlockSet = new Set(dependencyChain?.allUnlocks ?? []);
@@ -266,16 +273,49 @@ export function SemesterBoard({
           const hasSemError = semIssues.some((i) => i.severity === "error");
           const hasSemWarning = semIssues.some((i) => i.severity === "warning");
 
+          const isDragOver = dragOverSemesterId === semester.id;
+
           return (
             <div
               key={semester.id}
               onClick={() => onSelectSemester(semester.id)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dragOverSemesterId !== semester.id) {
+                  setDragOverSemesterId(semester.id);
+                }
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setDragOverSemesterId(null);
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverSemesterId(null);
+                const movedItemKey = e.dataTransfer.getData(
+                  "application/x-unimelb-planned"
+                );
+                if (movedItemKey) {
+                  onMoveCourse(movedItemKey, semester.id);
+                  return;
+                }
+                const catalogCode = e.dataTransfer.getData(
+                  "application/x-unimelb-catalog"
+                );
+                if (catalogCode) {
+                  onAddCourse(catalogCode, semester.id);
+                }
+              }}
               className={`flex min-h-[220px] cursor-pointer flex-col rounded-xl border bg-white transition-all ${
-                hasSemError
-                  ? "border-rose-400 ring-2 ring-rose-100"
-                  : isSelected
-                    ? "border-[#094183] ring-2 ring-[#094183]/15"
-                    : "border-slate-200 hover:border-slate-300"
+                isDragOver
+                  ? "border-[#094183] bg-[#094183]/[0.03] ring-2 ring-[#094183]/40"
+                  : hasSemError
+                    ? "border-rose-400 ring-2 ring-rose-100"
+                    : isSelected
+                      ? "border-[#094183] ring-2 ring-[#094183]/15"
+                      : "border-slate-200 hover:border-slate-300"
               }`}
             >
               {/* Semester Header */}
@@ -417,6 +457,15 @@ export function SemesterBoard({
                     return (
                       <div
                         key={itemKey}
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData(
+                            "application/x-unimelb-planned",
+                            itemKey
+                          );
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!isPlaceholder) {
@@ -425,18 +474,17 @@ export function SemesterBoard({
                         }}
                         title={
                           isPlaceholder
-                            ? "Generic placeholder slot — click Replace to choose a concrete course"
-                            : "Click to highlight prerequisites and unlocked courses"
+                            ? "Drag to move semester, or click Replace to choose a concrete course"
+                            : "Drag to move semester, or click to highlight prerequisite chain"
                         }
-                        className={`rounded-lg border p-3 transition-all ${
-                          isPlaceholder ? "" : "cursor-pointer"
-                        } ${cardHighlightClass} ${
+                        className={`cursor-grab rounded-lg border p-3 transition-all active:cursor-grabbing ${cardHighlightClass} ${
                           isDimmed ? "opacity-45 hover:opacity-85" : ""
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300" />
                               <span className="font-mono text-xs font-bold text-slate-900">
                                 {course.code}
                               </span>

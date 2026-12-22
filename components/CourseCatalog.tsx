@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Plus, Check, Trash2 } from "lucide-react";
+import { Search, Plus, Check, Trash2, GripVertical } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import type { Course, CourseCategory, CourseLevel, SemesterSlot } from "@/lib/types";
 
@@ -184,10 +184,29 @@ export function CourseCatalog({
             return (
               <div
                 key={course.code}
-                className="flex items-start justify-between gap-2 rounded-lg p-2.5 transition-colors hover:bg-slate-50"
+                draggable={!isAdded}
+                onDragStart={(e) => {
+                  if (isAdded) return;
+                  e.dataTransfer.setData(
+                    "application/x-unimelb-catalog",
+                    course.code
+                  );
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
+                title={
+                  isAdded
+                    ? undefined
+                    : "Drag onto a semester column or click + Add"
+                }
+                className={`flex items-start justify-between gap-2 rounded-lg p-2.5 transition-colors hover:bg-slate-50 ${
+                  !isAdded ? "cursor-grab active:cursor-grabbing" : ""
+                }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {!isAdded && (
+                      <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                    )}
                     <span className="font-mono text-xs font-bold text-slate-900">
                       {course.code}
                     </span>

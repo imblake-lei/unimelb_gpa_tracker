@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sync:handbook": "node scripts/sync-handbook.mts"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

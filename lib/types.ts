@@ -32,6 +32,7 @@ export interface Course {
   prerequisites: CoursePrerequisites;
   corequisites?: string[];
   antirequisites?: string[];
+  syncedYear?: number;
   isCustom?: boolean;
   isPlaceholder?: boolean;
 }
@@ -80,4 +81,16 @@ export interface DegreePlan {
   waivedCourses?: string[];
   /** Specific courses whose prerequisite/co-requisite checks were manually waived. */
   waivedPrereqFor?: string[];
+}
+
+export interface NamedDegreePlan {
+  id: string;
+  name: string;
+  plan: DegreePlan;
+}
+
+export interface MultiPlanWorkspace {
+  version: 3;
+  activePlanId: string;
+  plans: NamedDegreePlan[];
 }

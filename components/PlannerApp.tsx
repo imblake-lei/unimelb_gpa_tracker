@@ -1,7 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { AssessmentItem, Course, GradeStatus, PlannedCourse } from "@/lib/types";
+import {
+  LayoutGrid,
+  GitBranch,
+  Plus,
+  Copy,
+  X,
+  Pencil,
+  Check,
+} from "lucide-react";
+import type {
+  AssessmentItem,
+  Course,
+  DegreePlan,
+  GradeStatus,
+  MultiPlanWorkspace,
+  NamedDegreePlan,
+} from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
 import {
   PLACEHOLDER_COURSES,
@@ -12,12 +28,15 @@ import { calculateWamSummary } from "@/lib/wam";
 import { getCourseDependencyChain, validateDegreePlan } from "@/lib/validator";
 import { createDemoDegreePlan } from "@/lib/demoPlan";
 import {
-  loadDegreePlanFromStorage,
-  parseDegreePlan,
-  saveDegreePlanToStorage,
+  EMPTY_DEGREE_PLAN,
+  createDefaultWorkspace,
+  loadWorkspaceFromStorage,
+  parseWorkspace,
+  saveWorkspaceToStorage,
 } from "@/lib/storage";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
+import { DependencyGraphView } from "./DependencyGraphView";
 import { CourseCatalog } from "./CourseCatalog";
 import { CustomCourseModal } from "./CustomCourseModal";
 import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
@@ -27,59 +46,79 @@ interface PlannerAppProps {
   initialCatalog: Course[];
 }
 
+const MAX_PLANS = 4;
+
 export function PlannerApp({ initialCatalog }: PlannerAppProps) {
-  const [plannedCourses, setPlannedCourses] = useState<PlannedCourse[]>([]);
-  const [enabledOptionalSemesters, setEnabledOptionalSemesters] = useState<string[]>([]);
-  const [customCourses, setCustomCourses] = useState<Course[]>([]);
-  const [waivedCourses, setWaivedCourses] = useState<string[]>([]);
-  const [waivedPrereqFor, setWaivedPrereqFor] = useState<string[]>([]);
+  const [workspace, setWorkspace] = useState<MultiPlanWorkspace>(() =>
+    createDefaultWorkspace()
+  );
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("Y1-S1");
-  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
-  const [allowOverload, setAllowOverload] = useState<boolean>(false);
+  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(
+    null
+  );
+  const [viewMode, setViewMode] = useState<"board" | "graph">("board");
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
   const [replacingItemKey, setReplacingItemKey] = useState<string | null>(null);
-  const [editingAssessmentsKey, setEditingAssessmentsKey] = useState<string | null>(null);
+  const [editingAssessmentsKey, setEditingAssessmentsKey] = useState<
+    string | null
+  >(null);
+  const [renamingPlanId, setRenamingPlanId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState<string>("");
   const [statusNotice, setStatusNotice] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
 
-  // Hydrate saved plan from localStorage on client mount (avoids SSR mismatch)
+  // Hydrate saved multi-plan workspace (or auto-migrate V2 single plan) on mount
   useEffect(() => {
-    const saved = loadDegreePlanFromStorage();
+    const saved = loadWorkspaceFromStorage();
     if (saved) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPlannedCourses(saved.plannedCourses);
-      setEnabledOptionalSemesters(saved.enabledOptionalSemesters);
-      setAllowOverload(saved.allowOverload);
-      setCustomCourses(saved.customCourses);
-      setWaivedCourses(saved.waivedCourses ?? []);
-      setWaivedPrereqFor(saved.waivedPrereqFor ?? []);
+      setWorkspace(saved);
     }
     setIsHydrated(true);
   }, []);
 
-  // Auto-save whenever plan state changes after hydration
+  // Auto-save whenever workspace state changes after hydration
   useEffect(() => {
     if (!isHydrated) return;
-    saveDegreePlanToStorage({
-      plannedCourses,
-      enabledOptionalSemesters,
-      allowOverload,
-      customCourses,
-      waivedCourses,
-      waivedPrereqFor,
-    });
-  }, [
-    isHydrated,
+    saveWorkspaceToStorage(workspace);
+  }, [isHydrated, workspace]);
+
+  const activeEntry: NamedDegreePlan = useMemo(() => {
+    return (
+      workspace.plans.find((p) => p.id === workspace.activePlanId) ??
+      workspace.plans[0]
+    );
+  }, [workspace]);
+
+  const activePlan = activeEntry.plan;
+  const {
     plannedCourses,
     enabledOptionalSemesters,
     allowOverload,
     customCourses,
-    waivedCourses,
-    waivedPrereqFor,
-  ]);
+  } = activePlan;
+  const waivedCourses = useMemo(
+    () => activePlan.waivedCourses ?? [],
+    [activePlan.waivedCourses]
+  );
+  const waivedPrereqFor = useMemo(
+    () => activePlan.waivedPrereqFor ?? [],
+    [activePlan.waivedPrereqFor]
+  );
+
+  const updateActivePlan = (updater: (prev: DegreePlan) => DegreePlan) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      plans: prev.plans.map((entry) =>
+        entry.id === activeEntry.id
+          ? { ...entry, plan: updater(entry.plan) }
+          : entry
+      ),
+    }));
+  };
 
   const fullCatalog = useMemo(
     () => [...initialCatalog, ...PLACEHOLDER_COURSES, ...customCourses],
@@ -135,22 +174,118 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     [selectedCourseCode, fullCatalog]
   );
 
+  // Quick summary stats per plan tab for side-by-side comparison
+  const planTabStats = useMemo(() => {
+    return new Map(
+      workspace.plans.map((entry) => {
+        const cat = [
+          ...initialCatalog,
+          ...PLACEHOLDER_COURSES,
+          ...entry.plan.customCourses,
+        ];
+        const summary = calculateWamSummary(entry.plan.plannedCourses, cat);
+        return [
+          entry.id,
+          {
+            credits: summary.credits.total,
+            projectedWam: summary.projectedWam,
+          },
+        ];
+      })
+    );
+  }, [workspace.plans, initialCatalog]);
+
+  // Multi-plan actions
+  const handleSelectPlan = (planId: string) => {
+    setWorkspace((prev) => ({ ...prev, activePlanId: planId }));
+    setSelectedCourseCode(null);
+    setSelectedSemesterId("Y1-S1");
+    setRenamingPlanId(null);
+  };
+
+  const handleCreatePlan = (duplicateActive: boolean) => {
+    if (workspace.plans.length >= MAX_PLANS) {
+      setStatusNotice({
+        type: "error",
+        text: `You can compare up to ${MAX_PLANS} plans at once.`,
+      });
+      return;
+    }
+    const newId = `plan-${Date.now().toString(36)}`;
+    const newName = duplicateActive
+      ? `${activeEntry.name} (Copy)`
+      : `Plan ${String.fromCharCode(65 + workspace.plans.length)}`;
+    const newPlan: DegreePlan = duplicateActive
+      ? (JSON.parse(JSON.stringify(activePlan)) as DegreePlan)
+      : { ...EMPTY_DEGREE_PLAN };
+
+    setWorkspace((prev) => ({
+      ...prev,
+      activePlanId: newId,
+      plans: [...prev.plans, { id: newId, name: newName, plan: newPlan }],
+    }));
+    setSelectedCourseCode(null);
+    setSelectedSemesterId("Y1-S1");
+  };
+
+  const handleDeletePlan = (planId: string) => {
+    if (workspace.plans.length <= 1) return;
+    const target = workspace.plans.find((p) => p.id === planId);
+    if (
+      target &&
+      target.plan.plannedCourses.length > 0 &&
+      !window.confirm(`Delete "${target.name}"?`)
+    ) {
+      return;
+    }
+    setWorkspace((prev) => {
+      const remaining = prev.plans.filter((p) => p.id !== planId);
+      const nextActive =
+        prev.activePlanId === planId ? remaining[0].id : prev.activePlanId;
+      return { ...prev, activePlanId: nextActive, plans: remaining };
+    });
+    setSelectedCourseCode(null);
+  };
+
+  const handleCommitRename = () => {
+    if (!renamingPlanId) return;
+    const trimmed = renameDraft.trim();
+    if (trimmed.length > 0) {
+      setWorkspace((prev) => ({
+        ...prev,
+        plans: prev.plans.map((p) =>
+          p.id === renamingPlanId ? { ...p, name: trimmed } : p
+        ),
+      }));
+    }
+    setRenamingPlanId(null);
+  };
+
+  // Active plan course actions
   const handleToggleOptionalSemester = (semesterId: string) => {
-    setEnabledOptionalSemesters((prev) => {
-      const exists = prev.includes(semesterId);
+    updateActivePlan((prev) => {
+      const exists = prev.enabledOptionalSemesters.includes(semesterId);
       if (exists) {
-        // Move any courses in the removed optional semester back to Y1-S1
-        setPlannedCourses((courses) =>
-          courses.map((c) =>
-            c.semesterId === semesterId ? { ...c, semesterId: "Y1-S1" } : c
-          )
-        );
         if (selectedSemesterId === semesterId) {
           setSelectedSemesterId("Y1-S1");
         }
-        return prev.filter((id) => id !== semesterId);
+        return {
+          ...prev,
+          enabledOptionalSemesters: prev.enabledOptionalSemesters.filter(
+            (id) => id !== semesterId
+          ),
+          plannedCourses: prev.plannedCourses.map((c) =>
+            c.semesterId === semesterId ? { ...c, semesterId: "Y1-S1" } : c
+          ),
+        };
       }
-      return [...prev, semesterId];
+      return {
+        ...prev,
+        enabledOptionalSemesters: [
+          ...prev.enabledOptionalSemesters,
+          semesterId,
+        ],
+      };
     });
   };
 
@@ -158,30 +293,39 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     const course = courseMap.get(courseCode);
     const isPlaceholder = Boolean(course?.isPlaceholder);
 
-    setPlannedCourses((prev) => {
-      if (!isPlaceholder && prev.some((p) => p.courseCode === courseCode)) {
+    updateActivePlan((prev) => {
+      if (
+        !isPlaceholder &&
+        prev.plannedCourses.some((p) => p.courseCode === courseCode)
+      ) {
         return prev;
       }
-      return [
+      return {
         ...prev,
-        {
-          ...(isPlaceholder
-            ? { id: createPlaceholderInstanceId(courseCode) }
-            : {}),
-          courseCode,
-          semesterId,
-          score: null,
-          gradeStatus: "expected",
-        },
-      ];
+        plannedCourses: [
+          ...prev.plannedCourses,
+          {
+            ...(isPlaceholder
+              ? { id: createPlaceholderInstanceId(courseCode) }
+              : {}),
+            courseCode,
+            semesterId,
+            score: null,
+            gradeStatus: "expected",
+          },
+        ],
+      };
     });
   };
 
   const handleRemoveCourse = (itemKey: string) => {
     const target = plannedCourses.find((p) => getPlannedItemKey(p) === itemKey);
-    setPlannedCourses((prev) =>
-      prev.filter((p) => getPlannedItemKey(p) !== itemKey)
-    );
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.filter(
+        (p) => getPlannedItemKey(p) !== itemKey
+      ),
+    }));
     if (target && selectedCourseCode === target.courseCode) {
       setSelectedCourseCode(null);
     }
@@ -192,46 +336,54 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleMoveCourse = (itemKey: string, targetSemesterId: string) => {
-    setPlannedCourses((prev) =>
-      prev.map((p) =>
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) =>
         getPlannedItemKey(p) === itemKey
           ? { ...p, semesterId: targetSemesterId }
           : p
-      )
-    );
+      ),
+    }));
   };
 
   const handleUpdateScore = (itemKey: string, score: number | null) => {
-    setPlannedCourses((prev) =>
-      prev.map((p) => (getPlannedItemKey(p) === itemKey ? { ...p, score } : p))
-    );
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) =>
+        getPlannedItemKey(p) === itemKey ? { ...p, score } : p
+      ),
+    }));
   };
 
   const handleUpdateGradeStatus = (
     itemKey: string,
     gradeStatus: GradeStatus
   ) => {
-    setPlannedCourses((prev) =>
-      prev.map((p) =>
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) =>
         getPlannedItemKey(p) === itemKey ? { ...p, gradeStatus } : p
-      )
-    );
+      ),
+    }));
   };
 
   const handleReplacePlaceholder = (itemKey: string, newCourseCode: string) => {
-    setPlannedCourses((prev) => {
-      if (prev.some((p) => p.courseCode === newCourseCode)) {
+    updateActivePlan((prev) => {
+      if (prev.plannedCourses.some((p) => p.courseCode === newCourseCode)) {
         return prev;
       }
-      return prev.map((p) => {
-        if (getPlannedItemKey(p) !== itemKey) return p;
-        return {
-          courseCode: newCourseCode,
-          semesterId: p.semesterId,
-          score: p.score,
-          gradeStatus: p.gradeStatus,
-        };
-      });
+      return {
+        ...prev,
+        plannedCourses: prev.plannedCourses.map((p) => {
+          if (getPlannedItemKey(p) !== itemKey) return p;
+          return {
+            courseCode: newCourseCode,
+            semesterId: p.semesterId,
+            score: p.score,
+            gradeStatus: p.gradeStatus,
+          };
+        }),
+      };
     });
     setReplacingItemKey(null);
   };
@@ -241,52 +393,63 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     assessments: AssessmentItem[],
     syncedScore: number | null | undefined
   ) => {
-    setPlannedCourses((prev) =>
-      prev.map((p) => {
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) => {
         if (getPlannedItemKey(p) !== itemKey) return p;
         return {
           ...p,
           assessments,
           ...(syncedScore !== undefined ? { score: syncedScore } : {}),
         };
-      })
-    );
+      }),
+    }));
     setEditingAssessmentsKey(null);
   };
 
   const handleWaiveCourse = (courseCode: string) => {
-    setWaivedCourses((prev) =>
-      prev.includes(courseCode) ? prev : [...prev, courseCode]
-    );
+    updateActivePlan((prev) => {
+      const existing = prev.waivedCourses ?? [];
+      if (existing.includes(courseCode)) return prev;
+      return { ...prev, waivedCourses: [...existing, courseCode] };
+    });
   };
 
   const handleRemoveWaivedCourse = (courseCode: string) => {
-    setWaivedCourses((prev) => prev.filter((c) => c !== courseCode));
+    updateActivePlan((prev) => ({
+      ...prev,
+      waivedCourses: (prev.waivedCourses ?? []).filter((c) => c !== courseCode),
+    }));
   };
 
   const handleWaivePrereqFor = (courseCode: string) => {
-    setWaivedPrereqFor((prev) =>
-      prev.includes(courseCode) ? prev : [...prev, courseCode]
-    );
+    updateActivePlan((prev) => {
+      const existing = prev.waivedPrereqFor ?? [];
+      if (existing.includes(courseCode)) return prev;
+      return { ...prev, waivedPrereqFor: [...existing, courseCode] };
+    });
   };
 
   const handleRemoveWaivedPrereqFor = (courseCode: string) => {
-    setWaivedPrereqFor((prev) => prev.filter((c) => c !== courseCode));
+    updateActivePlan((prev) => ({
+      ...prev,
+      waivedPrereqFor: (prev.waivedPrereqFor ?? []).filter(
+        (c) => c !== courseCode
+      ),
+    }));
   };
 
   const handleLoadDemoPlan = () => {
     if (
       plannedCourses.length > 0 &&
-      !window.confirm("Replace your current plan with the 300-credit Demo Plan?")
+      !window.confirm(
+        `Replace "${activeEntry.name}" with the 300-credit Demo Plan?`
+      )
     ) {
       return;
     }
     const demo = createDemoDegreePlan();
-    setPlannedCourses(demo.plannedCourses);
-    setEnabledOptionalSemesters(demo.enabledOptionalSemesters);
-    setAllowOverload(demo.allowOverload);
-    setWaivedCourses([]);
-    setWaivedPrereqFor([]);
+    updateActivePlan(() => demo);
     setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
@@ -300,14 +463,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     ) {
       return;
     }
-    if (!window.confirm("Clear all planned courses from the board?")) {
+    if (!window.confirm(`Clear all planned courses from "${activeEntry.name}"?`)) {
       return;
     }
-    setPlannedCourses([]);
-    setEnabledOptionalSemesters([]);
-    setAllowOverload(false);
-    setWaivedCourses([]);
-    setWaivedPrereqFor([]);
+    updateActivePlan((prev) => ({
+      ...EMPTY_DEGREE_PLAN,
+      customCourses: prev.customCourses,
+    }));
     setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
@@ -316,43 +478,43 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     course: Course,
     addToCurrentSemester: boolean
   ) => {
-    setCustomCourses((prev) => [...prev, course]);
+    updateActivePlan((prev) => ({
+      ...prev,
+      customCourses: [...prev.customCourses, course],
+    }));
     if (addToCurrentSemester) {
       handleAddCourse(course.code, selectedSemesterId);
     }
   };
 
   const handleDeleteCustomCourse = (courseCode: string) => {
-    setCustomCourses((prev) => prev.filter((c) => c.code !== courseCode));
-    setPlannedCourses((prev) =>
-      prev.filter((p) => p.courseCode !== courseCode)
-    );
+    updateActivePlan((prev) => ({
+      ...prev,
+      customCourses: prev.customCourses.filter((c) => c.code !== courseCode),
+      plannedCourses: prev.plannedCourses.filter(
+        (p) => p.courseCode !== courseCode
+      ),
+    }));
     setSelectedCourseCode((prev) => (prev === courseCode ? null : prev));
   };
 
   const handleExportJson = () => {
-    const payload = {
-      plannedCourses,
-      enabledOptionalSemesters,
-      allowOverload,
-      customCourses,
-      waivedCourses,
-      waivedPrereqFor,
-    };
-    const json = JSON.stringify(payload, null, 2);
+    const json = JSON.stringify(workspace, null, 2);
     const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const dateStamp = new Date().toISOString().slice(0, 10);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `unimelb-bsc-plan-${dateStamp}.json`;
+    link.download = `unimelb-bsc-plans-${dateStamp}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     setStatusNotice({
       type: "success",
-      text: `Backup saved (${plannedCourses.length} courses).`,
+      text: `Backup saved (${workspace.plans.length} ${
+        workspace.plans.length === 1 ? "plan" : "plans"
+      }).`,
     });
   };
 
@@ -360,7 +522,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     try {
       const text = await file.text();
       const raw: unknown = JSON.parse(text);
-      const parsed = parseDegreePlan(raw);
+      const parsed = parseWorkspace(raw);
       if (!parsed) {
         setStatusNotice({
           type: "error",
@@ -369,20 +531,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         return;
       }
 
-      setPlannedCourses(parsed.plannedCourses);
-      setEnabledOptionalSemesters(parsed.enabledOptionalSemesters);
-      setAllowOverload(parsed.allowOverload);
-      setCustomCourses(parsed.customCourses);
-      setWaivedCourses(parsed.waivedCourses ?? []);
-      setWaivedPrereqFor(parsed.waivedPrereqFor ?? []);
+      setWorkspace(parsed);
       setSelectedCourseCode(null);
       setSelectedSemesterId("Y1-S1");
       setStatusNotice({
         type: "success",
-        text: `Restored ${parsed.plannedCourses.length} courses${
-          parsed.customCourses.length > 0
-            ? ` and ${parsed.customCourses.length} custom course(s)`
-            : ""
+        text: `Restored ${parsed.plans.length} ${
+          parsed.plans.length === 1 ? "plan" : "plans"
         } from ${file.name}.`,
       });
     } catch {
@@ -416,35 +571,203 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         onDismissNotice={() => setStatusNotice(null)}
       />
 
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:items-start">
-        <SemesterBoard
-          visibleSemesters={visibleSemesters}
-          enabledOptionalSemesters={enabledOptionalSemesters}
-          onToggleOptionalSemester={handleToggleOptionalSemester}
-          plannedCourses={plannedCourses}
-          courseMap={courseMap}
-          selectedSemesterId={selectedSemesterId}
-          onSelectSemester={setSelectedSemesterId}
-          selectedCourseCode={selectedCourseCode}
-          dependencyChain={dependencyChain}
-          onToggleSelectCourse={handleToggleSelectCourse}
-          onClearSelectedCourse={() => setSelectedCourseCode(null)}
-          allowOverload={allowOverload}
-          onToggleAllowOverload={() => setAllowOverload((prev) => !prev)}
-          waivedCourses={waivedCourses}
-          waivedPrereqFor={waivedPrereqFor}
-          onWaiveCourse={handleWaiveCourse}
-          onRemoveWaivedCourse={handleRemoveWaivedCourse}
-          onWaivePrereqFor={handleWaivePrereqFor}
-          onRemoveWaivedPrereqFor={handleRemoveWaivedPrereqFor}
-          validation={validation}
-          onRemoveCourse={handleRemoveCourse}
-          onMoveCourse={handleMoveCourse}
-          onUpdateScore={handleUpdateScore}
-          onUpdateGradeStatus={handleUpdateGradeStatus}
-          onOpenReplacePlaceholder={(itemKey) => setReplacingItemKey(itemKey)}
-          onOpenAssessments={(itemKey) => setEditingAssessmentsKey(itemKey)}
-        />
+      {/* Multi-Plan Tabs & View Mode Toggle Bar */}
+      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {workspace.plans.map((entry) => {
+            const isActive = entry.id === activeEntry.id;
+            const stats = planTabStats.get(entry.id);
+            const isRenaming = renamingPlanId === entry.id;
+
+            return (
+              <div
+                key={entry.id}
+                onClick={() => {
+                  if (!isRenaming) handleSelectPlan(entry.id);
+                }}
+                className={`group flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
+                  isActive
+                    ? "border-[#094183] bg-white font-semibold text-[#094183] shadow-sm"
+                    : "border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 hover:bg-white"
+                }`}
+              >
+                {isRenaming ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleCommitRename();
+                    }}
+                    className="flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="text"
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onBlur={handleCommitRename}
+                      autoFocus
+                      maxLength={28}
+                      className="w-28 rounded border border-[#094183] px-1.5 py-0.5 text-xs text-slate-900 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Save plan name"
+                      className="rounded p-0.5 text-emerald-600 hover:bg-emerald-50"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <span>{entry.name}</span>
+                    {stats && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-500">
+                        {stats.credits} pts
+                        {stats.projectedWam !== null
+                          ? ` · ${stats.projectedWam.toFixed(1)}`
+                          : ""}
+                      </span>
+                    )}
+                    {isActive && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRenamingPlanId(entry.id);
+                          setRenameDraft(entry.name);
+                        }}
+                        title="Rename plan"
+                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    )}
+                    {workspace.plans.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeletePlan(entry.id);
+                        }}
+                        title="Delete plan"
+                        className="rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+          {workspace.plans.length < MAX_PLANS && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleCreatePlan(true)}
+                title="Duplicate current plan to compare an alternative"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-[#094183]"
+              >
+                <Copy className="h-3 w-3" />
+                Compare Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCreatePlan(false)}
+                title="Create a new blank plan"
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white/60 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
+              >
+                <Plus className="h-3 w-3" />
+                New Plan
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* View Mode Switcher: Semester Board vs Dependency Graph */}
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode("board")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+              viewMode === "board"
+                ? "bg-[#094183] text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Semester Board
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("graph")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+              viewMode === "graph"
+                ? "bg-[#094183] text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            DAG Graph
+          </button>
+        </div>
+      </div>
+
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:flex-row lg:items-start">
+        <div className="flex-1 min-w-0">
+          {viewMode === "board" ? (
+            <SemesterBoard
+              visibleSemesters={visibleSemesters}
+              enabledOptionalSemesters={enabledOptionalSemesters}
+              onToggleOptionalSemester={handleToggleOptionalSemester}
+              plannedCourses={plannedCourses}
+              courseMap={courseMap}
+              selectedSemesterId={selectedSemesterId}
+              onSelectSemester={setSelectedSemesterId}
+              selectedCourseCode={selectedCourseCode}
+              dependencyChain={dependencyChain}
+              onToggleSelectCourse={handleToggleSelectCourse}
+              onClearSelectedCourse={() => setSelectedCourseCode(null)}
+              allowOverload={allowOverload}
+              onToggleAllowOverload={() =>
+                updateActivePlan((prev) => ({
+                  ...prev,
+                  allowOverload: !prev.allowOverload,
+                }))
+              }
+              waivedCourses={waivedCourses}
+              waivedPrereqFor={waivedPrereqFor}
+              onWaiveCourse={handleWaiveCourse}
+              onRemoveWaivedCourse={handleRemoveWaivedCourse}
+              onWaivePrereqFor={handleWaivePrereqFor}
+              onRemoveWaivedPrereqFor={handleRemoveWaivedPrereqFor}
+              validation={validation}
+              onRemoveCourse={handleRemoveCourse}
+              onMoveCourse={handleMoveCourse}
+              onAddCourse={handleAddCourse}
+              onUpdateScore={handleUpdateScore}
+              onUpdateGradeStatus={handleUpdateGradeStatus}
+              onOpenReplacePlaceholder={(itemKey) =>
+                setReplacingItemKey(itemKey)
+              }
+              onOpenAssessments={(itemKey) =>
+                setEditingAssessmentsKey(itemKey)
+              }
+            />
+          ) : (
+            <DependencyGraphView
+              visibleSemesters={visibleSemesters}
+              plannedCourses={plannedCourses}
+              courseMap={courseMap}
+              selectedCourseCode={selectedCourseCode}
+              dependencyChain={dependencyChain}
+              validation={validation}
+              onToggleSelectCourse={handleToggleSelectCourse}
+              onClearSelectedCourse={() => setSelectedCourseCode(null)}
+            />
+          )}
+        </div>
 
         <CourseCatalog
           catalog={fullCatalog}
@@ -522,8 +845,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         })()}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
-        Course offerings and prerequisites are for planning reference only — always verify
-        against the official UniMelb Handbook.
+        Course offerings and prerequisites are for planning reference only —
+        always verify against the official UniMelb Handbook.
       </footer>
     </div>
   );

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { calculateWamSummary, getUnimelbGrade } from "./wam";
+import {
+  calculateTargetWamRequired,
+  calculateWamSummary,
+  getUnimelbGrade,
+} from "./wam";
 import type { Course, PlannedCourse } from "./types";
 
 const sampleCatalog: Course[] = [
@@ -90,5 +94,37 @@ describe("getUnimelbGrade", () => {
     expect(getUnimelbGrade(55)).toBe("P");
     expect(getUnimelbGrade(45)).toBe("N");
     expect(getUnimelbGrade(null)).toBeNull();
+  });
+});
+
+describe("calculateTargetWamRequired", () => {
+  it("computes required average across remaining credits to reach target graduation WAM", () => {
+    const summary = {
+      actualWam: 76,
+      projectedWam: 78,
+      actualGradedCredits: 150,
+      projectedGradedCredits: 300,
+      credits: {
+        total: 300,
+        science: 237.5,
+        breadth: 62.5,
+        level1: 100,
+        level2: 100,
+        level3: 100,
+        level1Breadth: 25,
+        level3Science: 87.5,
+      },
+    };
+
+    // (80 * 300 - 76 * 150) / 150 = 84.0
+    const res80 = calculateTargetWamRequired(summary, 80);
+    expect(res80.status).toBe("needed");
+    expect(res80.remainingCredits).toBe(150);
+    expect(res80.requiredAverage).toBe(84);
+
+    // Impossible target: 90 WAM needs (90*300 - 76*150)/150 = 104 > 100
+    const res90 = calculateTargetWamRequired(summary, 90);
+    expect(res90.status).toBe("impossible");
+    expect(res90.requiredAverage).toBe(104);
   });
 });
