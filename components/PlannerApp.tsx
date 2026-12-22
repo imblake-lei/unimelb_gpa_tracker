@@ -822,6 +822,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         selectedSemesterId={selectedSemesterId}
         onSelectSemester={setSelectedSemesterId}
         onAddCourse={handleAddCourse}
+        onRemoveCourse={handleRemoveCourse}
         onOpenCustomCourseModal={() => setIsCustomModalOpen(true)}
         onDeleteCustomCourse={handleDeleteCustomCourse}
       />

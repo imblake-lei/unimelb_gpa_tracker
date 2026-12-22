@@ -22,6 +22,7 @@ interface CourseCatalogProps {
   selectedSemesterId: string;
   onSelectSemester: (semesterId: string) => void;
   onAddCourse: (courseCode: string, semesterId: string) => void;
+  onRemoveCourse: (courseCode: string) => void;
   onOpenCustomCourseModal: () => void;
   onDeleteCustomCourse: (courseCode: string) => void;
 }
@@ -37,6 +38,7 @@ export function CourseCatalog({
   selectedSemesterId,
   onSelectSemester,
   onAddCourse,
+  onRemoveCourse,
   onOpenCustomCourseModal,
   onDeleteCustomCourse,
 }: CourseCatalogProps) {
@@ -322,35 +324,36 @@ export function CourseCatalog({
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={isAdded}
-                      onClick={() =>
-                        onAddCourse(course.code, selectedSemesterId)
-                      }
-                      className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                        isAdded
-                          ? "cursor-default bg-emerald-50 text-emerald-700"
-                          : "bg-[#094183] text-white hover:bg-[#073266]"
-                      }`}
-                    >
-                      {isAdded ? (
-                        <>
+                    {isAdded ? (
+                      <div className="flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-semibold text-emerald-700">
                           <Check className="h-3.5 w-3.5" />
                           {t.addedBtn}
-                        </>
-                      ) : isPlaceholder && addedCount > 0 ? (
-                        <>
-                          <Plus className="h-3.5 w-3.5" />
-                          {t.addBtn} ({addedCount})
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="h-3.5 w-3.5" />
-                          {t.addBtn}
-                        </>
-                      )}
-                    </button>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveCourse(course.code)}
+                          title={`${t.undoRemoveBtn} ${course.code}`}
+                          className="inline-flex items-center gap-0.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          {t.undoRemoveBtn}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAddCourse(course.code, selectedSemesterId)
+                        }
+                        className="flex shrink-0 items-center gap-1 rounded-lg bg-[#094183] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#073266]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        {isPlaceholder && addedCount > 0
+                          ? `${t.addBtn} (${addedCount})`
+                          : t.addBtn}
+                      </button>
+                    )}
                   </div>
                 </div>
               );

@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   GripVertical,
   Plus,
+  Minus,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -399,9 +400,12 @@ export function SemesterBoard({
                       semester.term === "Summer" || semester.term === "Winter"
                         ? 2
                         : 4;
+                    const maxSlotCount = allowOverload
+                      ? defaultSlotCount + 1
+                      : defaultSlotCount;
                     const emptySlotCount = Math.max(
                       0,
-                      defaultSlotCount - items.length
+                      maxSlotCount - items.length
                     );
 
                     return (
@@ -451,23 +455,26 @@ export function SemesterBoard({
                                 : "bg-transparent"
                         }`}
                       >
-                        {/* Semester Row Header: Title + "+" button on left, Credits on right */}
+                        {/* Semester Row Header: Title (+ Remove button for Summer/Winter) on left, Credits on right */}
                         <div className="mb-2.5 flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <h3 className="text-xs font-semibold text-slate-700">
                               {getSemesterShortTitle(semester, locale)}
                             </h3>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenCatalogForSemester(semester.id);
-                              }}
-                              title={`${t.addSubjectSlot} → ${semester.label}`}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-2xs transition-all hover:border-[#094183] hover:bg-[#094183] hover:text-white"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                            </button>
+                            {semester.isOptional && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleOptionalSemester(semester.id);
+                                }}
+                                title={`${t.removeTermBtn} (${semester.label})`}
+                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                              >
+                                <Minus className="h-3 w-3" />
+                                {t.removeTermBtn}
+                              </button>
+                            )}
                           </div>
 
                           <span
@@ -922,26 +929,42 @@ export function SemesterBoard({
                             );
                           })}
 
-                          {/* Ghost "+ Add Subject" Slot Cards to visually complete the 4-across grid */}
+                          {/* Ghost "+ Add Subject" Slot Cards to visually complete the grid */}
                           {Array.from({ length: emptySlotCount }).map(
-                            (_, idx) => (
-                              <button
-                                key={`empty-${semester.id}-${idx}`}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenCatalogForSemester(semester.id);
-                                }}
-                                className="group flex min-h-[168px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-200/90 bg-slate-50/40 p-4 text-slate-400 transition-all hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
-                              >
-                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-400 shadow-2xs ring-1 ring-slate-200/90 transition-all group-hover:bg-[#094183] group-hover:text-white group-hover:ring-[#094183]">
-                                  <Plus className="h-4 w-4" />
-                                </span>
-                                <span className="text-xs font-medium">
-                                  {t.addSubjectSlot}
-                                </span>
-                              </button>
-                            )
+                            (_, idx) => {
+                              const isOverloadSlot =
+                                items.length + idx >= defaultSlotCount;
+                              return (
+                                <button
+                                  key={`empty-${semester.id}-${idx}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenCatalogForSemester(semester.id);
+                                  }}
+                                  className={`group flex min-h-[168px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
+                                    isOverloadSlot
+                                      ? "border-amber-300/80 bg-amber-50/30 text-amber-700 hover:border-amber-400 hover:bg-amber-50/70"
+                                      : "border-slate-200/90 bg-slate-50/40 text-slate-400 hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
+                                  }`}
+                                >
+                                  <span
+                                    className={`flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-2xs ring-1 transition-all ${
+                                      isOverloadSlot
+                                        ? "text-amber-600 ring-amber-200 group-hover:bg-amber-500 group-hover:text-white group-hover:ring-amber-500"
+                                        : "text-slate-400 ring-slate-200/90 group-hover:bg-[#094183] group-hover:text-white group-hover:ring-[#094183]"
+                                    }`}
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                  </span>
+                                  <span className="text-xs font-medium">
+                                    {isOverloadSlot
+                                      ? t.addOverloadSlot
+                                      : t.addSubjectSlot}
+                                  </span>
+                                </button>
+                              );
+                            }
                           )}
                         </div>
                       </div>

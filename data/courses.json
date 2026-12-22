@@ -374,6 +374,15 @@
     "prerequisites": []
   },
   {
+    "code": "MUSI20206",
+    "name": "The Business of Music",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Breadth",
+    "semesters": ["S1", "S2"],
+    "prerequisites": []
+  },
+  {
     "code": "MUSI20149",
     "name": "Music Psychology",
     "credits": 12.5,

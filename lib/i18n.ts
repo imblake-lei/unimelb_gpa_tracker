@@ -53,6 +53,9 @@ export const UI_TEXT = {
     dagGraph: "DAG Graph",
     subjectSearch: "Subject Search",
     addSubjectSlot: "Add Subject",
+    addOverloadSlot: "Add Overload",
+    removeTermBtn: "Remove term",
+    undoRemoveBtn: "Remove",
     doneBtn: "Done",
     yearPrefix: "Year",
     footerDisclaimer:
@@ -206,6 +209,9 @@ export const UI_TEXT = {
     dagGraph: "依赖图谱",
     subjectSearch: "打开选课库",
     addSubjectSlot: "添加课程",
+    addOverloadSlot: "超修加课",
+    removeTermBtn: "移除此学期",
+    undoRemoveBtn: "撤回",
     doneBtn: "完成",
     yearPrefix: "第",
     footerDisclaimer:
