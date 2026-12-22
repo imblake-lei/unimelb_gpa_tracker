@@ -64,6 +64,10 @@ export interface ValidationResult {
 
 export interface ValidatePlanOptions {
   allowOverload?: boolean;
+  /** Course codes treated as already satisfied via prior study / high school / exemption. */
+  waivedCourses?: string[];
+  /** Course codes whose prerequisite / co-requisite checks are manually waived. */
+  waivedPrereqFor?: string[];
 }
 
 export interface SemesterCreditLimits {
@@ -107,6 +111,8 @@ export function validateDegreePlan(
   options: ValidatePlanOptions = {}
 ): ValidationResult {
   const allowOverload = options.allowOverload ?? false;
+  const waivedCourseSet = new Set(options.waivedCourses ?? []);
+  const waivedPrereqForSet = new Set(options.waivedPrereqFor ?? []);
   const courseMap = new Map<string, Course>();
   for (const course of courseCatalog) {
     courseMap.set(course.code, course);
@@ -226,12 +232,16 @@ export function validateDegreePlan(
     if (!course || !semester) continue;
 
     // Rule 2a: Prerequisite AST evaluation (supports string[], allOf, anyOf, minCredits)
-    const prereqRule = normalizePrerequisites(course.prerequisites);
+    const isCoursePrereqWaived = waivedPrereqForSet.has(course.code);
+    const prereqRule = isCoursePrereqWaived
+      ? null
+      : normalizePrerequisites(course.prerequisites);
     if (prereqRule) {
       const evalResult = evaluatePrerequisiteRule(prereqRule, {
         targetSemester: semester,
         plannedByCode,
         allPlanned,
+        waivedCodes: waivedCourseSet,
       });
 
       evalResult.failures.forEach((failure, idx) => {
@@ -256,30 +266,33 @@ export function validateDegreePlan(
     }
 
     // Rule 2b: Co-requisites (same or earlier semester allowed)
-    for (const coreqCode of course.corequisites ?? []) {
-      const coreqEntry = plannedByCode.get(coreqCode);
-      if (!coreqEntry) {
-        addIssue({
-          id: `coreq-missing:${course.code}:${coreqCode}`,
-          ruleId: "COREQUISITE_MISSING",
-          severity: "error",
-          scope: "course",
-          courseCode: course.code,
-          semesterId: semester.id,
-          relatedCourseCodes: [coreqCode],
-          message: `Missing co-requisite ${coreqCode} (must be taken in ${semester.label} or an earlier semester).`,
-        });
-      } else if (coreqEntry.semester.order > semester.order) {
-        addIssue({
-          id: `coreq-order:${course.code}:${coreqCode}`,
-          ruleId: "COREQUISITE_ORDER",
-          severity: "error",
-          scope: "course",
-          courseCode: course.code,
-          semesterId: semester.id,
-          relatedCourseCodes: [coreqCode],
-          message: `Co-requisite ${coreqCode} is in ${coreqEntry.semester.label}; it must be taken in ${semester.label} or earlier.`,
-        });
+    if (!isCoursePrereqWaived) {
+      for (const coreqCode of course.corequisites ?? []) {
+        if (waivedCourseSet.has(coreqCode)) continue;
+        const coreqEntry = plannedByCode.get(coreqCode);
+        if (!coreqEntry) {
+          addIssue({
+            id: `coreq-missing:${course.code}:${coreqCode}`,
+            ruleId: "COREQUISITE_MISSING",
+            severity: "error",
+            scope: "course",
+            courseCode: course.code,
+            semesterId: semester.id,
+            relatedCourseCodes: [coreqCode],
+            message: `Missing co-requisite ${coreqCode} (must be taken in ${semester.label} or an earlier semester).`,
+          });
+        } else if (coreqEntry.semester.order > semester.order) {
+          addIssue({
+            id: `coreq-order:${course.code}:${coreqCode}`,
+            ruleId: "COREQUISITE_ORDER",
+            severity: "error",
+            scope: "course",
+            courseCode: course.code,
+            semesterId: semester.id,
+            relatedCourseCodes: [coreqCode],
+            message: `Co-requisite ${coreqCode} is in ${coreqEntry.semester.label}; it must be taken in ${semester.label} or earlier.`,
+          });
+        }
       }
     }
 

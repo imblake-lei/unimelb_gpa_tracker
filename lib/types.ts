@@ -47,6 +47,16 @@ export interface SemesterSlot {
 
 export type GradeStatus = "actual" | "expected";
 
+export interface AssessmentItem {
+  id: string;
+  name: string;
+  weight: number; // percentage (e.g., 50 for 50%)
+  score: number | null; // 0-100 percentage, or null if not graded yet
+  isHurdle?: boolean;
+  hurdleThreshold?: number; // default 50%
+  isFinalExam?: boolean;
+}
+
 export interface PlannedCourse {
   /** Unique instance ID (used for repeatable placeholder slots; optional for backward compatibility). */
   id?: string;
@@ -54,6 +64,7 @@ export interface PlannedCourse {
   semesterId: string;
   score: number | null; // 0-100, or null if not entered yet
   gradeStatus: GradeStatus;
+  assessments?: AssessmentItem[];
 }
 
 export function getPlannedItemKey(planned: PlannedCourse): string {
@@ -65,4 +76,8 @@ export interface DegreePlan {
   enabledOptionalSemesters: string[]; // e.g., ["Y1-Summer", "Y2-Winter"]
   allowOverload: boolean;
   customCourses: Course[];
+  /** Subjects satisfied via prior study / high school / credit exemption (e.g. "MAST10005"). */
+  waivedCourses?: string[];
+  /** Specific courses whose prerequisite/co-requisite checks were manually waived. */
+  waivedPrereqFor?: string[];
 }

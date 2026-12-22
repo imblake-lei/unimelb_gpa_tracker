@@ -1,0 +1,547 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  X,
+  Plus,
+  Trash2,
+  Calculator,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardPaste,
+  ShieldAlert,
+} from "lucide-react";
+import {
+  ASSESSMENT_PRESETS,
+  calculateAssessmentSummary,
+  createAssessmentsFromPreset,
+  getDefaultAssessmentsForCourse,
+  parseHandbookAssessmentText,
+  type AssessmentPresetId,
+} from "@/lib/assessments";
+import type { AssessmentItem, Course } from "@/lib/types";
+
+interface AssessmentModalProps {
+  course: Course;
+  semesterLabel: string;
+  initialAssessments?: AssessmentItem[];
+  onSave: (
+    assessments: AssessmentItem[],
+    syncedScore: number | null | undefined
+  ) => void;
+  onClose: () => void;
+}
+
+export function AssessmentModal({
+  course,
+  semesterLabel,
+  initialAssessments,
+  onSave,
+  onClose,
+}: AssessmentModalProps) {
+  const [items, setItems] = useState<AssessmentItem[]>(() =>
+    initialAssessments && initialAssessments.length > 0
+      ? initialAssessments.map((item) => ({ ...item }))
+      : getDefaultAssessmentsForCourse(course.code)
+  );
+  const [syncToWam, setSyncToWam] = useState(true);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
+
+  const summary = useMemo(() => calculateAssessmentSummary(items), [items]);
+
+  const updateItem = (
+    id: string,
+    patch: Partial<Omit<AssessmentItem, "id">>
+  ) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const addRow = () => {
+    const remaining = Math.max(0, Math.round(100 - summary.totalWeight));
+    setItems((prev) => [
+      ...prev,
+      {
+        id: `custom-${Date.now().toString(36)}-${prev.length + 1}`,
+        name: `Assessment ${prev.length + 1}`,
+        weight: remaining > 0 ? remaining : 10,
+        score: null,
+        isHurdle: false,
+      },
+    ]);
+  };
+
+  const removeRow = (id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const applyPreset = (presetId: AssessmentPresetId) => {
+    setItems(createAssessmentsFromPreset(presetId));
+  };
+
+  const applyCourseDefault = () => {
+    setItems(getDefaultAssessmentsForCourse(course.code));
+  };
+
+  const handleParsePaste = () => {
+    const parsed = parseHandbookAssessmentText(pasteText);
+    if (parsed.length === 0) {
+      setPasteError(
+        "No assessment weights (%) found. Try lines like 'Assignment 1 (20%)' or 'Final Exam 50% (Hurdle)'."
+      );
+      return;
+    }
+    setItems(parsed);
+    setPasteError(null);
+    setShowPasteBox(false);
+    setPasteText("");
+  };
+
+  const handleSave = () => {
+    const syncedScore = syncToWam
+      ? summary.liveProjectedScore !== null
+        ? Math.round(summary.liveProjectedScore)
+        : undefined
+      : undefined;
+    onSave(items, syncedScore);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <Calculator className="h-4 w-4 text-[#094183]" />
+              <span className="font-mono">{course.code}</span>
+              <span className="font-normal text-slate-400">·</span>
+              <span className="truncate">{course.name}</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {semesterLabel} · Assessment Breakdown &amp; Hurdle Simulator
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {/* NH Technical Fail Alert */}
+          {summary.isTechnicalFail && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div>
+                <p className="font-bold">
+                  Technical Fail (NH) — Hurdle Requirement Not Met
+                </p>
+                <p className="mt-0.5 text-rose-700">
+                  Even though your weighted total is{" "}
+                  <strong>{summary.finalTotalScore ?? summary.earnedPoints}%</strong>{" "}
+                  (≥ 50%), failed hurdle(s):{" "}
+                  {summary.failedHurdles
+                    .map(
+                      (h) =>
+                        `${h.name} (${h.score}% < ${h.hurdleThreshold ?? 50}%)`
+                    )
+                    .join(", ")}
+                  .
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Top Live Summary + Reverse Calculator */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <p className="text-[11px] font-medium text-slate-500">
+                {summary.finalTotalScore !== null
+                  ? "Final Weighted Score"
+                  : "Current Average"}
+              </p>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-xl font-bold tabular-nums text-slate-900">
+                  {summary.liveProjectedScore !== null
+                    ? `${summary.liveProjectedScore.toFixed(1)}%`
+                    : "—"}
+                </span>
+                {summary.grade && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      summary.grade === "NH" || summary.grade === "N"
+                        ? "bg-rose-600 text-white"
+                        : "bg-[#094183] text-white"
+                    }`}
+                  >
+                    {summary.grade}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[10px] text-slate-500 tabular-nums">
+                Locked in: <strong>{summary.earnedPoints.toFixed(1)}</strong> /{" "}
+                {summary.completedWeight}% graded
+              </p>
+            </div>
+
+            {summary.targets.map((target) => (
+              <div
+                key={target.label}
+                className={`rounded-xl border p-3 ${
+                  target.status === "achieved"
+                    ? "border-emerald-200 bg-emerald-50/60"
+                    : target.status === "impossible"
+                      ? "border-rose-200 bg-rose-50/50"
+                      : "border-slate-200 bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-700">
+                    {target.label}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    ≥ {target.targetTotal}%
+                  </span>
+                </div>
+
+                <div className="mt-1.5">
+                  {target.status === "achieved" ? (
+                    <span className="inline-flex items-center gap-1 text-sm font-bold text-emerald-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Achieved
+                    </span>
+                  ) : target.status === "impossible" ? (
+                    <span className="inline-flex items-center gap-1 text-sm font-bold text-rose-700">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      Impossible
+                    </span>
+                  ) : (
+                    <div>
+                      <span className="text-lg font-bold tabular-nums text-[#094183]">
+                        {target.effectivePercent?.toFixed(1)}%
+                      </span>
+                      <p className="text-[10px] text-slate-500">
+                        {target.hurdleBinding
+                          ? `Hurdle floor (score alone: ${target.requiredPercent?.toFixed(1)}%)`
+                          : `needed on remaining ${summary.remainingWeight}%`}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Presets & Paste Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-500">
+                Templates:
+              </span>
+              <button
+                type="button"
+                onClick={applyCourseDefault}
+                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-[#094183]/40 hover:text-[#094183]"
+              >
+                Course Default
+              </button>
+              {(Object.keys(ASSESSMENT_PRESETS) as AssessmentPresetId[]).map(
+                (presetId) => (
+                  <button
+                    key={presetId}
+                    type="button"
+                    onClick={() => applyPreset(presetId)}
+                    title={ASSESSMENT_PRESETS[presetId].description}
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:text-[#094183]"
+                  >
+                    {ASSESSMENT_PRESETS[presetId].label}
+                  </button>
+                )
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowPasteBox((v) => !v);
+                setPasteError(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                showPasteBox
+                  ? "border-[#094183] bg-[#094183] text-white"
+                  : "border-[#094183]/25 bg-[#094183]/5 text-[#094183] hover:bg-[#094183]/15"
+              }`}
+            >
+              <ClipboardPaste className="h-3 w-3" />
+              Paste from Handbook
+            </button>
+          </div>
+
+          {/* Optional Handbook Paste Parser */}
+          {showPasteBox && (
+            <div className="rounded-xl border border-[#094183]/25 bg-[#094183]/[0.03] p-3">
+              <p className="text-xs font-semibold text-slate-800">
+                Paste UniMelb Handbook Assessment Text
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Copy rows directly from the Handbook Assessment page (e.g.{" "}
+                <code>Assignment 1 (15%)</code>,{" "}
+                <code>Final Exam 50% Hurdle</code>).
+              </p>
+              <textarea
+                rows={4}
+                value={pasteText}
+                onChange={(e) => {
+                  setPasteText(e.target.value);
+                  setPasteError(null);
+                }}
+                placeholder={"Assignment 1 (15%)\nAssignment 2 (20%)\nMid-semester Test (15%)\nFinal Exam (50%, Hurdle)"}
+                className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
+              />
+              {pasteError && (
+                <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+                  {pasteError}
+                </p>
+              )}
+              <div className="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPasteBox(false)}
+                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleParsePaste}
+                  className="rounded-md bg-[#094183] px-3 py-1 text-xs font-semibold text-white hover:bg-[#073266]"
+                >
+                  Parse &amp; Apply
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Weight Validation Warning */}
+          {!summary.isWeightValid && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Total weight is <strong>{summary.totalWeight}%</strong> (should
+                equal 100% for accurate final score calculations).
+              </span>
+            </div>
+          )}
+
+          {/* Editable Assessment Table */}
+          <div className="overflow-hidden rounded-xl border border-slate-200">
+            <div className="grid grid-cols-12 gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-500">
+              <div className="col-span-4">Assessment</div>
+              <div className="col-span-2">Weight %</div>
+              <div className="col-span-2">Score %</div>
+              <div className="col-span-3">Hurdle Rule</div>
+              <div className="col-span-1 text-right"></div>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {items.map((item) => {
+                const threshold = item.hurdleThreshold ?? 50;
+                const hurdleFailed =
+                  item.isHurdle &&
+                  item.score !== null &&
+                  item.score < threshold;
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`grid grid-cols-12 items-center gap-2 px-3 py-2 ${
+                      hurdleFailed ? "bg-rose-50/60" : "bg-white"
+                    }`}
+                  >
+                    <div className="col-span-4">
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          updateItem(item.id, { name: e.target.value })
+                        }
+                        placeholder="Assessment name"
+                        className="w-full rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-900 focus:border-[#094183] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={item.weight}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (!Number.isNaN(val)) {
+                            updateItem(item.id, {
+                              weight: Math.max(0, Math.min(100, val)),
+                            });
+                          }
+                        }}
+                        className="w-full rounded-md border border-slate-200 px-2 py-1 text-xs tabular-nums text-slate-900 focus:border-[#094183] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        placeholder="TBD"
+                        value={item.score ?? ""}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === "") {
+                            updateItem(item.id, { score: null });
+                            return;
+                          }
+                          const val = Number(raw);
+                          if (!Number.isNaN(val)) {
+                            updateItem(item.id, {
+                              score: Math.max(0, Math.min(100, val)),
+                            });
+                          }
+                        }}
+                        className={`w-full rounded-md border px-2 py-1 text-xs tabular-nums focus:outline-none ${
+                          hurdleFailed
+                            ? "border-rose-400 bg-white font-semibold text-rose-700"
+                            : "border-slate-200 text-slate-900 focus:border-[#094183]"
+                        }`}
+                      />
+                    </div>
+
+                    <div className="col-span-3 flex items-center gap-1.5">
+                      <label className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(item.isHurdle)}
+                          onChange={(e) =>
+                            updateItem(item.id, {
+                              isHurdle: e.target.checked,
+                              hurdleThreshold: e.target.checked
+                                ? (item.hurdleThreshold ?? 50)
+                                : undefined,
+                            })
+                          }
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
+                        />
+                        <span>Hurdle</span>
+                      </label>
+                      {item.isHurdle && (
+                        <div className="flex items-center gap-0.5 text-[11px] text-slate-500">
+                          <span>≥</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={threshold}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              if (!Number.isNaN(val)) {
+                                updateItem(item.id, {
+                                  hurdleThreshold: Math.max(
+                                    1,
+                                    Math.min(100, val)
+                                  ),
+                                });
+                              }
+                            }}
+                            className="w-12 rounded border border-slate-200 px-1 py-0.5 text-[11px] tabular-nums text-slate-800 focus:border-[#094183] focus:outline-none"
+                          />
+                          <span>%</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeRow(item.id)}
+                        title="Remove assessment"
+                        className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3 py-2">
+              <button
+                type="button"
+                onClick={addRow}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#094183]/40 hover:text-[#094183]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Assessment
+              </button>
+              <span
+                className={`text-xs font-semibold tabular-nums ${
+                  summary.isWeightValid ? "text-emerald-700" : "text-amber-700"
+                }`}
+              >
+                Total Weight: {summary.totalWeight}%
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={syncToWam}
+              onChange={(e) => setSyncToWam(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
+            />
+            <span>Sync live score back to card &amp; Projected WAM</span>
+          </label>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#073266]"
+            >
+              Save Breakdown
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateAssessmentSummary,
+  createAssessmentsFromPreset,
+  getDefaultAssessmentsForCourse,
+  parseHandbookAssessmentText,
+} from "./assessments";
+import type { AssessmentItem } from "./types";
+
+describe("calculateAssessmentSummary", () => {
+  it("calculates locked-in points, current average, and reverse-calculates final exam targets", () => {
+    // 50% coursework scored at 80% average -> 40 locked-in points, 50% final exam remaining (with 50% hurdle)
+    const items: AssessmentItem[] = [
+      { id: "a1", name: "Assignment 1", weight: 20, score: 85 },
+      { id: "a2", name: "Assignment 2", weight: 30, score: 76.67 },
+      {
+        id: "exam",
+        name: "Final Exam",
+        weight: 50,
+        score: null,
+        isHurdle: true,
+        hurdleThreshold: 50,
+        isFinalExam: true,
+      },
+    ];
+
+    const summary = calculateAssessmentSummary(items);
+    expect(summary.totalWeight).toBe(100);
+    expect(summary.isWeightValid).toBe(true);
+    expect(summary.completedWeight).toBe(50);
+    expect(summary.remainingWeight).toBe(50);
+    expect(summary.earnedPoints).toBe(40);
+    expect(summary.currentAverage).toBe(80);
+    expect(summary.finalTotalScore).toBeNull();
+    expect(summary.liveProjectedScore).toBe(80);
+    expect(summary.isTechnicalFail).toBe(false);
+
+    // Pass (50): raw needed = (50 - 40) / 50 * 100 = 20%, but Hurdle requires 50%!
+    const passTarget = summary.targets.find((t) => t.targetTotal === 50)!;
+    expect(passTarget.status).toBe("needed");
+    expect(passTarget.requiredPercent).toBe(20);
+    expect(passTarget.effectivePercent).toBe(50);
+    expect(passTarget.hurdleBinding).toBe(true);
+
+    // H2A (75): (75 - 40) / 50 * 100 = 70%
+    const h2aTarget = summary.targets.find((t) => t.targetTotal === 75)!;
+    expect(h2aTarget.status).toBe("needed");
+    expect(h2aTarget.effectivePercent).toBe(70);
+    expect(h2aTarget.hurdleBinding).toBe(false);
+
+    // H1 (80): (80 - 40) / 50 * 100 = 80%
+    const h1Target = summary.targets.find((t) => t.targetTotal === 80)!;
+    expect(h1Target.status).toBe("needed");
+    expect(h1Target.effectivePercent).toBe(80);
+  });
+
+  it("detects UniMelb NH (Technical Fail) when total >= 50 but a Hurdle item fails", () => {
+    // Coursework 90% (45 pts) + Final Exam 40% (20 pts) = 65 total, but Exam < 50% Hurdle -> NH!
+    const items: AssessmentItem[] = [
+      { id: "cw", name: "Coursework", weight: 50, score: 90 },
+      {
+        id: "exam",
+        name: "Final Exam",
+        weight: 50,
+        score: 40,
+        isHurdle: true,
+        hurdleThreshold: 50,
+        isFinalExam: true,
+      },
+    ];
+
+    const summary = calculateAssessmentSummary(items);
+    expect(summary.finalTotalScore).toBe(65);
+    expect(summary.failedHurdles).toHaveLength(1);
+    expect(summary.isTechnicalFail).toBe(true);
+    expect(summary.grade).toBe("NH");
+    expect(summary.targets.every((t) => t.status === "impossible")).toBe(true);
+  });
+
+  it("marks unreachable targets as impossible and already-secured non-hurdle targets as achieved", () => {
+    // Earned 25 pts out of 50% weight -> max possible total is 75 (so H1 = 80 is impossible)
+    const items: AssessmentItem[] = [
+      { id: "a1", name: "Mid-sem", weight: 50, score: 50 },
+      { id: "a2", name: "Final Project", weight: 50, score: null }, // no hurdle
+    ];
+
+    const summary = calculateAssessmentSummary(items);
+    expect(summary.earnedPoints).toBe(25);
+
+    const h1 = summary.targets.find((t) => t.targetTotal === 80)!;
+    expect(h1.status).toBe("impossible");
+
+    // If earned >= 50 with no hurdle remaining, Pass is already achieved
+    const safeItems: AssessmentItem[] = [
+      { id: "a1", name: "Assignments", weight: 60, score: 90 }, // 54 pts locked in
+      { id: "a2", name: "Final Report", weight: 40, score: null },
+    ];
+    const safeSummary = calculateAssessmentSummary(safeItems);
+    const pass = safeSummary.targets.find((t) => t.targetTotal === 50)!;
+    expect(pass.status).toBe("achieved");
+  });
+
+  it("flags invalid total weight when weights do not sum to 100%", () => {
+    const items: AssessmentItem[] = [
+      { id: "a1", name: "Part 1", weight: 40, score: 80 },
+      { id: "a2", name: "Part 2", weight: 40, score: null },
+    ];
+    const summary = calculateAssessmentSummary(items);
+    expect(summary.totalWeight).toBe(80);
+    expect(summary.isWeightValid).toBe(false);
+  });
+
+  it("provides valid 100%-weight presets and default templates for CS & Math courses", () => {
+    for (const preset of ["cs-standard", "math", "project"] as const) {
+      const items = createAssessmentsFromPreset(preset);
+      expect(calculateAssessmentSummary(items).isWeightValid).toBe(true);
+    }
+
+    const comp20007 = getDefaultAssessmentsForCourse("COMP20007");
+    expect(calculateAssessmentSummary(comp20007).isWeightValid).toBe(true);
+    expect(comp20007.some((i) => i.isHurdle)).toBe(true);
+
+    const mast10006 = getDefaultAssessmentsForCourse("MAST10006");
+    expect(mast10006.find((i) => i.isFinalExam)?.weight).toBe(80);
+  });
+});
+
+describe("parseHandbookAssessmentText", () => {
+  it("parses pasted UniMelb Handbook assessment lines with weights and hurdles", () => {
+    const sample = `
+      Assessment\tWeighting\tDue
+      Project 1 (C programming)\t15%\tWeek 6
+      Project 2 (Algorithms)\t20%\tWeek 11
+      Mid-semester test (15%)
+      End-of-semester written examination - 50% (Hurdle: 50% required)
+    `;
+
+    const parsed = parseHandbookAssessmentText(sample);
+    expect(parsed).toHaveLength(4);
+    expect(parsed[0]).toMatchObject({ name: "Project 1 (C programming)", weight: 15, isHurdle: false });
+    expect(parsed[1]).toMatchObject({ name: "Project 2 (Algorithms)", weight: 20, isHurdle: false });
+    expect(parsed[2]).toMatchObject({ name: "Mid-semester test", weight: 15 });
+    expect(parsed[3]).toMatchObject({
+      name: "End-of-semester written examination",
+      weight: 50,
+      isHurdle: true,
+      hurdleThreshold: 50,
+      isFinalExam: true,
+    });
+    expect(calculateAssessmentSummary(parsed).isWeightValid).toBe(true);
+  });
+
+  it("attaches standalone exam hurdle notes to parsed final exam items", () => {
+    const sample = `
+      - Weekly quizzes (20%)
+      - Final Exam (80%)
+      Hurdle requirement: Students must pass the final exam to pass the subject.
+    `;
+    const parsed = parseHandbookAssessmentText(sample);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[1].isFinalExam).toBe(true);
+    expect(parsed[1].isHurdle).toBe(true);
+    expect(parsed[1].hurdleThreshold).toBe(50);
+  });
+});

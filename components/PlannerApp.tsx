@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Course, GradeStatus, PlannedCourse } from "@/lib/types";
+import type { AssessmentItem, Course, GradeStatus, PlannedCourse } from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
 import {
   PLACEHOLDER_COURSES,
@@ -21,6 +21,7 @@ import { SemesterBoard } from "./SemesterBoard";
 import { CourseCatalog } from "./CourseCatalog";
 import { CustomCourseModal } from "./CustomCourseModal";
 import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
+import { AssessmentModal } from "./AssessmentModal";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -30,11 +31,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [plannedCourses, setPlannedCourses] = useState<PlannedCourse[]>([]);
   const [enabledOptionalSemesters, setEnabledOptionalSemesters] = useState<string[]>([]);
   const [customCourses, setCustomCourses] = useState<Course[]>([]);
+  const [waivedCourses, setWaivedCourses] = useState<string[]>([]);
+  const [waivedPrereqFor, setWaivedPrereqFor] = useState<string[]>([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("Y1-S1");
   const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
   const [allowOverload, setAllowOverload] = useState<boolean>(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
   const [replacingItemKey, setReplacingItemKey] = useState<string | null>(null);
+  const [editingAssessmentsKey, setEditingAssessmentsKey] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<{
     type: "success" | "error";
     text: string;
@@ -50,6 +54,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       setEnabledOptionalSemesters(saved.enabledOptionalSemesters);
       setAllowOverload(saved.allowOverload);
       setCustomCourses(saved.customCourses);
+      setWaivedCourses(saved.waivedCourses ?? []);
+      setWaivedPrereqFor(saved.waivedPrereqFor ?? []);
     }
     setIsHydrated(true);
   }, []);
@@ -62,8 +68,18 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       enabledOptionalSemesters,
       allowOverload,
       customCourses,
+      waivedCourses,
+      waivedPrereqFor,
     });
-  }, [isHydrated, plannedCourses, enabledOptionalSemesters, allowOverload, customCourses]);
+  }, [
+    isHydrated,
+    plannedCourses,
+    enabledOptionalSemesters,
+    allowOverload,
+    customCourses,
+    waivedCourses,
+    waivedPrereqFor,
+  ]);
 
   const fullCatalog = useMemo(
     () => [...initialCatalog, ...PLACEHOLDER_COURSES, ...customCourses],
@@ -102,8 +118,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   );
 
   const validation = useMemo(
-    () => validateDegreePlan(plannedCourses, fullCatalog, { allowOverload }),
-    [plannedCourses, fullCatalog, allowOverload]
+    () =>
+      validateDegreePlan(plannedCourses, fullCatalog, {
+        allowOverload,
+        waivedCourses,
+        waivedPrereqFor,
+      }),
+    [plannedCourses, fullCatalog, allowOverload, waivedCourses, waivedPrereqFor]
   );
 
   const dependencyChain = useMemo(
@@ -215,6 +236,44 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     setReplacingItemKey(null);
   };
 
+  const handleSaveAssessments = (
+    itemKey: string,
+    assessments: AssessmentItem[],
+    syncedScore: number | null | undefined
+  ) => {
+    setPlannedCourses((prev) =>
+      prev.map((p) => {
+        if (getPlannedItemKey(p) !== itemKey) return p;
+        return {
+          ...p,
+          assessments,
+          ...(syncedScore !== undefined ? { score: syncedScore } : {}),
+        };
+      })
+    );
+    setEditingAssessmentsKey(null);
+  };
+
+  const handleWaiveCourse = (courseCode: string) => {
+    setWaivedCourses((prev) =>
+      prev.includes(courseCode) ? prev : [...prev, courseCode]
+    );
+  };
+
+  const handleRemoveWaivedCourse = (courseCode: string) => {
+    setWaivedCourses((prev) => prev.filter((c) => c !== courseCode));
+  };
+
+  const handleWaivePrereqFor = (courseCode: string) => {
+    setWaivedPrereqFor((prev) =>
+      prev.includes(courseCode) ? prev : [...prev, courseCode]
+    );
+  };
+
+  const handleRemoveWaivedPrereqFor = (courseCode: string) => {
+    setWaivedPrereqFor((prev) => prev.filter((c) => c !== courseCode));
+  };
+
   const handleLoadDemoPlan = () => {
     if (
       plannedCourses.length > 0 &&
@@ -226,6 +285,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     setPlannedCourses(demo.plannedCourses);
     setEnabledOptionalSemesters(demo.enabledOptionalSemesters);
     setAllowOverload(demo.allowOverload);
+    setWaivedCourses([]);
+    setWaivedPrereqFor([]);
     setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
@@ -233,7 +294,9 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const handleClearPlan = () => {
     if (
       plannedCourses.length === 0 &&
-      enabledOptionalSemesters.length === 0
+      enabledOptionalSemesters.length === 0 &&
+      waivedCourses.length === 0 &&
+      waivedPrereqFor.length === 0
     ) {
       return;
     }
@@ -243,6 +306,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     setPlannedCourses([]);
     setEnabledOptionalSemesters([]);
     setAllowOverload(false);
+    setWaivedCourses([]);
+    setWaivedPrereqFor([]);
     setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
@@ -271,6 +336,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       enabledOptionalSemesters,
       allowOverload,
       customCourses,
+      waivedCourses,
+      waivedPrereqFor,
     };
     const json = JSON.stringify(payload, null, 2);
     const blob = new Blob([json], { type: "application/json" });
@@ -306,6 +373,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       setEnabledOptionalSemesters(parsed.enabledOptionalSemesters);
       setAllowOverload(parsed.allowOverload);
       setCustomCourses(parsed.customCourses);
+      setWaivedCourses(parsed.waivedCourses ?? []);
+      setWaivedPrereqFor(parsed.waivedPrereqFor ?? []);
       setSelectedCourseCode(null);
       setSelectedSemesterId("Y1-S1");
       setStatusNotice({
@@ -362,12 +431,19 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           onClearSelectedCourse={() => setSelectedCourseCode(null)}
           allowOverload={allowOverload}
           onToggleAllowOverload={() => setAllowOverload((prev) => !prev)}
+          waivedCourses={waivedCourses}
+          waivedPrereqFor={waivedPrereqFor}
+          onWaiveCourse={handleWaiveCourse}
+          onRemoveWaivedCourse={handleRemoveWaivedCourse}
+          onWaivePrereqFor={handleWaivePrereqFor}
+          onRemoveWaivedPrereqFor={handleRemoveWaivedPrereqFor}
           validation={validation}
           onRemoveCourse={handleRemoveCourse}
           onMoveCourse={handleMoveCourse}
           onUpdateScore={handleUpdateScore}
           onUpdateGradeStatus={handleUpdateGradeStatus}
           onOpenReplacePlaceholder={(itemKey) => setReplacingItemKey(itemKey)}
+          onOpenAssessments={(itemKey) => setEditingAssessmentsKey(itemKey)}
         />
 
         <CourseCatalog
@@ -414,6 +490,33 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 handleReplacePlaceholder(replacingItemKey, newCode)
               }
               onClose={() => setReplacingItemKey(null)}
+            />
+          );
+        })()}
+
+      {editingAssessmentsKey &&
+        (() => {
+          const item = plannedCourses.find(
+            (p) => getPlannedItemKey(p) === editingAssessmentsKey
+          );
+          const course = item ? courseMap.get(item.courseCode) : undefined;
+          if (!item || !course) return null;
+          const semLabel =
+            visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
+            item.semesterId;
+          return (
+            <AssessmentModal
+              course={course}
+              semesterLabel={semLabel}
+              initialAssessments={item.assessments}
+              onSave={(assessments, syncedScore) =>
+                handleSaveAssessments(
+                  editingAssessmentsKey,
+                  assessments,
+                  syncedScore
+                )
+              }
+              onClose={() => setEditingAssessmentsKey(null)}
             />
           );
         })()}

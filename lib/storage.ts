@@ -1,5 +1,5 @@
 import { isValidCoursePrerequisites } from "./prerequisites";
-import type { Course, DegreePlan, PlannedCourse } from "./types";
+import type { AssessmentItem, Course, DegreePlan, PlannedCourse } from "./types";
 
 export const STORAGE_KEY = "unimelb-bsc-planner-v2";
 
@@ -8,7 +8,38 @@ export const EMPTY_DEGREE_PLAN: DegreePlan = {
   enabledOptionalSemesters: [],
   allowOverload: false,
   customCourses: [],
+  waivedCourses: [],
+  waivedPrereqFor: [],
 };
+
+function isValidAssessmentItem(item: unknown): item is AssessmentItem {
+  if (!item || typeof item !== "object") return false;
+  const obj = item as Record<string, unknown>;
+  const validScore =
+    obj.score === null ||
+    (typeof obj.score === "number" &&
+      !Number.isNaN(obj.score) &&
+      obj.score >= 0 &&
+      obj.score <= 100);
+  const validThreshold =
+    obj.hurdleThreshold === undefined ||
+    (typeof obj.hurdleThreshold === "number" &&
+      !Number.isNaN(obj.hurdleThreshold) &&
+      obj.hurdleThreshold >= 0 &&
+      obj.hurdleThreshold <= 100);
+
+  return (
+    typeof obj.id === "string" &&
+    obj.id.trim().length > 0 &&
+    typeof obj.name === "string" &&
+    typeof obj.weight === "number" &&
+    !Number.isNaN(obj.weight) &&
+    obj.weight >= 0 &&
+    obj.weight <= 100 &&
+    validScore &&
+    validThreshold
+  );
+}
 
 function isValidPlannedCourse(item: unknown): item is PlannedCourse {
   if (!item || typeof item !== "object") return false;
@@ -23,6 +54,11 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
       obj.score >= 0 &&
       obj.score <= 100);
 
+  const validAssessments =
+    obj.assessments === undefined ||
+    (Array.isArray(obj.assessments) &&
+      obj.assessments.every(isValidAssessmentItem));
+
   return (
     validId &&
     typeof obj.courseCode === "string" &&
@@ -30,7 +66,8 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
     typeof obj.semesterId === "string" &&
     obj.semesterId.trim().length > 0 &&
     validScore &&
-    (obj.gradeStatus === "actual" || obj.gradeStatus === "expected")
+    (obj.gradeStatus === "actual" || obj.gradeStatus === "expected") &&
+    validAssessments
   );
 }
 
@@ -85,11 +122,32 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
         .map((c) => ({ ...c, isCustom: true }))
     : [];
 
+  const waivedCourses = Array.isArray(obj.waivedCourses)
+    ? Array.from(
+        new Set(
+          obj.waivedCourses.filter(
+            (id): id is string => typeof id === "string" && id.trim().length > 0
+          )
+        )
+      )
+    : [];
+  const waivedPrereqFor = Array.isArray(obj.waivedPrereqFor)
+    ? Array.from(
+        new Set(
+          obj.waivedPrereqFor.filter(
+            (id): id is string => typeof id === "string" && id.trim().length > 0
+          )
+        )
+      )
+    : [];
+
   return {
     plannedCourses,
     enabledOptionalSemesters,
     allowOverload,
     customCourses,
+    waivedCourses,
+    waivedPrereqFor,
   };
 }
 

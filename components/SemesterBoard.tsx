@@ -11,9 +11,13 @@ import {
   GitBranch,
   X,
   ArrowRightLeft,
+  ShieldCheck,
+  Calculator,
+  ShieldAlert,
 } from "lucide-react";
 import type { Course, GradeStatus, PlannedCourse, SemesterSlot } from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
+import { calculateAssessmentSummary } from "@/lib/assessments";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { getUnimelbGrade } from "@/lib/wam";
 import { OPTIONAL_SEMESTERS } from "@/lib/semesters";
@@ -37,12 +41,19 @@ interface SemesterBoardProps {
   onClearSelectedCourse: () => void;
   allowOverload: boolean;
   onToggleAllowOverload: () => void;
+  waivedCourses: string[];
+  waivedPrereqFor: string[];
+  onWaiveCourse: (courseCode: string) => void;
+  onRemoveWaivedCourse: (courseCode: string) => void;
+  onWaivePrereqFor: (courseCode: string) => void;
+  onRemoveWaivedPrereqFor: (courseCode: string) => void;
   validation: ValidationResult;
   onRemoveCourse: (itemKey: string) => void;
   onMoveCourse: (itemKey: string, targetSemesterId: string) => void;
   onUpdateScore: (itemKey: string, score: number | null) => void;
   onUpdateGradeStatus: (itemKey: string, status: GradeStatus) => void;
   onOpenReplacePlaceholder: (itemKey: string) => void;
+  onOpenAssessments: (itemKey: string) => void;
 }
 
 export function SemesterBoard({
@@ -59,12 +70,19 @@ export function SemesterBoard({
   onClearSelectedCourse,
   allowOverload,
   onToggleAllowOverload,
+  waivedCourses,
+  waivedPrereqFor,
+  onWaiveCourse,
+  onRemoveWaivedCourse,
+  onWaivePrereqFor,
+  onRemoveWaivedPrereqFor,
   validation,
   onRemoveCourse,
   onMoveCourse,
   onUpdateScore,
   onUpdateGradeStatus,
   onOpenReplacePlaceholder,
+  onOpenAssessments,
 }: SemesterBoardProps) {
   const enabledSet = new Set(enabledOptionalSemesters);
   const prereqSet = new Set(dependencyChain?.allPrerequisites ?? []);
@@ -137,6 +155,48 @@ export function SemesterBoard({
           </span>
         </button>
       </div>
+
+      {/* Waived Prerequisites / Prior Study Exemptions Bar */}
+      {(waivedCourses.length > 0 || waivedPrereqFor.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Exemptions / Waivers:
+          </span>
+          {waivedCourses.map((code) => (
+            <span
+              key={`waived-course-${code}`}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+            >
+              Prior study: <strong className="font-mono">{code}</strong>
+              <button
+                type="button"
+                onClick={() => onRemoveWaivedCourse(code)}
+                title={`Restore ${code} prerequisite check`}
+                className="ml-0.5 rounded-full p-0.5 text-emerald-600 transition-colors hover:bg-emerald-100 hover:text-emerald-900"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          {waivedPrereqFor.map((code) => (
+            <span
+              key={`waived-for-${code}`}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+            >
+              Waived prereq for <strong className="font-mono">{code}</strong>
+              <button
+                type="button"
+                onClick={() => onRemoveWaivedPrereqFor(code)}
+                title={`Restore prerequisite check for ${code}`}
+                className="ml-0.5 rounded-full p-0.5 text-emerald-600 transition-colors hover:bg-emerald-100 hover:text-emerald-900"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Dependency Chain Highlight Legend (visible when a course card is selected) */}
       {selectedCourseCode && dependencyChain && (
@@ -286,7 +346,19 @@ export function SemesterBoard({
                     if (!course) return null;
                     const itemKey = getPlannedItemKey(planned);
                     const isPlaceholder = Boolean(course.isPlaceholder);
-                    const grade = getUnimelbGrade(planned.score);
+                    const assessmentSummary =
+                      planned.assessments && planned.assessments.length > 0
+                        ? calculateAssessmentSummary(planned.assessments)
+                        : null;
+                    const isTechnicalFail = Boolean(
+                      assessmentSummary?.isTechnicalFail
+                    );
+                    const gradedAssessmentCount =
+                      planned.assessments?.filter((a) => a.score !== null)
+                        .length ?? 0;
+                    const grade = isTechnicalFail
+                      ? "NH"
+                      : getUnimelbGrade(planned.score);
                     const cardIssues = validation.courseIssues[course.code] ?? [];
                     const hasCardError = cardIssues.some(
                       (i) => i.severity === "error"
@@ -420,6 +492,30 @@ export function SemesterBoard({
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1">
+                            {!isPlaceholder && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenAssessments(itemKey);
+                                }}
+                                title="Open Assessment Breakdown & Hurdle Calculator"
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                  isTechnicalFail
+                                    ? "border-rose-300 bg-rose-100 text-rose-800 hover:bg-rose-200"
+                                    : planned.assessments &&
+                                        planned.assessments.length > 0
+                                      ? "border-[#094183]/30 bg-[#094183]/10 text-[#094183] hover:bg-[#094183]/20"
+                                      : "border-slate-200 bg-white text-slate-600 hover:border-[#094183]/40 hover:text-[#094183]"
+                                }`}
+                              >
+                                <Calculator className="h-3 w-3" />
+                                {planned.assessments &&
+                                planned.assessments.length > 0
+                                  ? `${gradedAssessmentCount}/${planned.assessments.length}`
+                                  : "Hurdle"}
+                              </button>
+                            )}
                             {isPlaceholder && (
                               <button
                                 type="button"
@@ -448,26 +544,74 @@ export function SemesterBoard({
                           </div>
                         </div>
 
+                        {/* Technical Fail (NH) Alert on Card */}
+                        {isTechnicalFail && (
+                          <div className="mt-2 flex items-center gap-1.5 rounded-md bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-800">
+                            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              Technical Fail (NH): Hurdle requirement not met
+                            </span>
+                          </div>
+                        )}
+
                         {/* Course-level validation issues */}
                         {cardIssues.length > 0 && (
                           <div className="mt-2 flex flex-col gap-1">
-                            {cardIssues.map((issue) => (
-                              <div
-                                key={issue.id}
-                                className={`flex items-start gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium ${
-                                  issue.severity === "error"
-                                    ? "bg-rose-100/80 text-rose-800"
-                                    : "bg-amber-100/80 text-amber-900"
-                                }`}
-                              >
-                                {issue.severity === "error" ? (
-                                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                                ) : (
-                                  <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                                )}
-                                <span>{issue.message}</span>
-                              </div>
-                            ))}
+                            {cardIssues.map((issue) => {
+                              const isWaivableRule =
+                                issue.ruleId === "PREREQUISITE_MISSING" ||
+                                issue.ruleId === "PREREQUISITE_ORDER" ||
+                                issue.ruleId === "PREREQUISITE_CREDITS" ||
+                                issue.ruleId === "COREQUISITE_MISSING" ||
+                                issue.ruleId === "COREQUISITE_ORDER";
+                              const singleRelatedCode =
+                                issue.relatedCourseCodes?.length === 1
+                                  ? issue.relatedCourseCodes[0]
+                                  : null;
+
+                              return (
+                                <div
+                                  key={issue.id}
+                                  className={`flex items-start justify-between gap-2 rounded-md px-2 py-1 text-[11px] font-medium ${
+                                    issue.severity === "error"
+                                      ? "bg-rose-100/80 text-rose-800"
+                                      : "bg-amber-100/80 text-amber-900"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    {issue.severity === "error" ? (
+                                      <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                                    ) : (
+                                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                                    )}
+                                    <span>{issue.message}</span>
+                                  </div>
+                                  {isWaivableRule && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (singleRelatedCode) {
+                                          onWaiveCourse(singleRelatedCode);
+                                        } else {
+                                          onWaivePrereqFor(course.code);
+                                        }
+                                      }}
+                                      title={
+                                        singleRelatedCode
+                                          ? `Mark ${singleRelatedCode} as satisfied (e.g., high school / VCE / credit exemption)`
+                                          : `Waive prerequisite check for ${course.code}`
+                                      }
+                                      className="shrink-0 rounded border border-rose-300 bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 transition-colors hover:bg-white"
+                                    >
+                                      {singleRelatedCode
+                                        ? `Ignore ${singleRelatedCode}`
+                                        : "Waive"}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
 
@@ -499,7 +643,13 @@ export function SemesterBoard({
                               className="w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-900 focus:border-[#094183] focus:outline-none"
                             />
                             {grade && (
-                              <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  grade === "NH" || grade === "N"
+                                    ? "bg-rose-600 text-white"
+                                    : "bg-slate-200/80 text-slate-700"
+                                }`}
+                              >
                                 {grade}
                               </span>
                             )}

@@ -14,6 +14,8 @@ export interface PrerequisiteEvalContext {
   targetSemester: SemesterSlot;
   plannedByCode: Map<string, PlannedCourseEntry>;
   allPlanned: PlannedCourseEntry[];
+  /** Course codes treated as already satisfied (e.g., high school / prior study / exemption). */
+  waivedCodes?: Set<string>;
 }
 
 export interface PrerequisiteFailure {
@@ -185,6 +187,9 @@ export function evaluatePrerequisiteRule(
 ): PrerequisiteEvalResult {
   switch (rule.type) {
     case "course": {
+      if (context.waivedCodes?.has(rule.code)) {
+        return { satisfied: true, failures: [] };
+      }
       const entry = context.plannedByCode.get(rule.code);
       if (!entry) {
         return {

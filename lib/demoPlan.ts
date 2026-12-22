@@ -10,6 +10,8 @@ export function createDemoDegreePlan(): DegreePlan {
     enabledOptionalSemesters: [],
     allowOverload: false,
     customCourses: [],
+    waivedCourses: [],
+    waivedPrereqFor: [],
     plannedCourses: [
       // Year 1 · Sem 1 (50 pts, Actual)
       { courseCode: "COMP10001", semesterId: "Y1-S1", score: 86, gradeStatus: "actual" },

@@ -645,4 +645,34 @@ describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisi
     expect(wam.projectedWam).toBe(85);
     expect(wam.actualWam).toBeNull();
   });
+
+  it("allows waiving prerequisites via prior study (waivedCourses) or per-course waiver (waivedPrereqFor)", () => {
+    // Student did VCE Specialist Maths -> takes MAST10006 and MAST10007 directly without MAST10005
+    const directMath = makePlan([
+      ["MAST10006", "Y1-S1"],
+      ["MAST10007", "Y1-S1"],
+    ]);
+
+    const withoutWaiver = validateDegreePlan(directMath, catalog);
+    expect(withoutWaiver.courseIssues["MAST10006"]?.length).toBeGreaterThan(0);
+    expect(withoutWaiver.courseIssues["MAST10007"]?.length).toBeGreaterThan(0);
+
+    const withPriorStudyWaiver = validateDegreePlan(directMath, catalog, {
+      waivedCourses: ["MAST10005"],
+    });
+    expect(withPriorStudyWaiver.courseIssues["MAST10006"] ?? []).toHaveLength(0);
+    expect(withPriorStudyWaiver.courseIssues["MAST10007"] ?? []).toHaveLength(0);
+
+    // Per-course waiver clears complex rules (e.g. COMP30022 minCredits + prereqs)
+    const earlyCapstone = makePlan([["COMP30022", "Y2-S2"]]);
+    expect(
+      validateDegreePlan(earlyCapstone, catalog).courseIssues["COMP30022"]
+        ?.length
+    ).toBeGreaterThan(0);
+    expect(
+      validateDegreePlan(earlyCapstone, catalog, {
+        waivedPrereqFor: ["COMP30022"],
+      }).courseIssues["COMP30022"] ?? []
+    ).toHaveLength(0);
+  });
 });
