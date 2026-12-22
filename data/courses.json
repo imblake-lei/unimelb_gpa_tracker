@@ -329,6 +329,15 @@
     "prerequisites": []
   },
   {
+    "code": "CMCE10002",
+    "name": "Foundations of Business Analytics",
+    "credits": 12.5,
+    "level": 1,
+    "category": "Breadth",
+    "semesters": ["S1", "S2"],
+    "prerequisites": []
+  },
+  {
     "code": "FLTV10010",
     "name": "Making Movies 1",
     "credits": 12.5,
