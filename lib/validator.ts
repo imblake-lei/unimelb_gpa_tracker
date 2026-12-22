@@ -1,3 +1,9 @@
+import {
+  evaluatePrerequisiteRule,
+  extractPrerequisiteCodes,
+  normalizePrerequisites,
+  type PlannedCourseEntry,
+} from "./prerequisites";
 import { getSemesterById } from "./semesters";
 import type { Course, PlannedCourse, SemesterSlot } from "./types";
 import { calculateWamSummary } from "./wam";
@@ -23,6 +29,10 @@ export type ValidationRuleId =
   | "SEMESTER_OVERLOAD"
   | "PREREQUISITE_MISSING"
   | "PREREQUISITE_ORDER"
+  | "PREREQUISITE_CREDITS"
+  | "COREQUISITE_MISSING"
+  | "COREQUISITE_ORDER"
+  | "ANTIREQUISITE_CONFLICT"
   | "TERM_NOT_OFFERED"
   | "LEVEL1_MAX_EXCEEDED"
   | "LEVEL3_MIN_UNMET"
@@ -68,6 +78,8 @@ export interface CourseDependencyChain {
   allPrerequisites: string[];
   directUnlocks: string[];
   allUnlocks: string[];
+  corequisites: string[];
+  antirequisites: string[];
 }
 
 export function getSemesterCreditLimits(
@@ -134,8 +146,9 @@ export function validateDegreePlan(
     };
   }
 
-  // Index planned courses by code -> SemesterSlot, and sum credits per semester
-  const plannedSemesterByCode = new Map<string, SemesterSlot>();
+  // Index planned courses by code -> PlannedCourseEntry, and sum credits per semester
+  const plannedByCode = new Map<string, PlannedCourseEntry>();
+  const allPlanned: PlannedCourseEntry[] = [];
   const creditsBySemester = new Map<string, number>();
 
   for (const planned of plannedCourses) {
@@ -143,11 +156,27 @@ export function validateDegreePlan(
     const semester = getSemesterById(planned.semesterId);
     if (!course || !semester) continue;
 
-    plannedSemesterByCode.set(course.code, semester);
+    const entry: PlannedCourseEntry = { course, semester };
+    plannedByCode.set(course.code, entry);
+    allPlanned.push(entry);
     creditsBySemester.set(
       semester.id,
       (creditsBySemester.get(semester.id) ?? 0) + course.credits
     );
+  }
+
+  // Build symmetric anti-requisite lookup so conflicts are caught even if declared on one side
+  const antireqMap = new Map<string, Set<string>>();
+  const linkAntireq = (a: string, b: string) => {
+    if (a === b) return;
+    if (!antireqMap.has(a)) antireqMap.set(a, new Set());
+    antireqMap.get(a)!.add(b);
+  };
+  for (const course of courseCatalog) {
+    for (const antiCode of course.antirequisites ?? []) {
+      linkAntireq(course.code, antiCode);
+      linkAntireq(antiCode, course.code);
+    }
   }
 
   // Rule 1: Semester Credit Overload
@@ -190,36 +219,82 @@ export function validateDegreePlan(
     }
   }
 
-  // Rule 2: Prerequisite Ordering (DAG) & Rule 3: Term Offering Check
+  // Rule 2: Prerequisites (AST), Co-requisites, Anti-requisites & Rule 3: Term Offering Check
   for (const planned of plannedCourses) {
     const course = courseMap.get(planned.courseCode);
     const semester = getSemesterById(planned.semesterId);
     if (!course || !semester) continue;
 
-    // Rule 2: Prerequisite Ordering
-    for (const prereqCode of course.prerequisites) {
-      const prereqSemester = plannedSemesterByCode.get(prereqCode);
-      if (!prereqSemester) {
+    // Rule 2a: Prerequisite AST evaluation (supports string[], allOf, anyOf, minCredits)
+    const prereqRule = normalizePrerequisites(course.prerequisites);
+    if (prereqRule) {
+      const evalResult = evaluatePrerequisiteRule(prereqRule, {
+        targetSemester: semester,
+        plannedByCode,
+        allPlanned,
+      });
+
+      evalResult.failures.forEach((failure, idx) => {
+        const ruleId: ValidationRuleId =
+          failure.kind === "order"
+            ? "PREREQUISITE_ORDER"
+            : failure.kind === "credits"
+              ? "PREREQUISITE_CREDITS"
+              : "PREREQUISITE_MISSING";
+
         addIssue({
-          id: `prereq-missing:${course.code}:${prereqCode}`,
-          ruleId: "PREREQUISITE_MISSING",
+          id: `prereq-${failure.kind}:${course.code}:${idx}:${failure.relatedCourseCodes.join(",")}`,
+          ruleId,
           severity: "error",
           scope: "course",
           courseCode: course.code,
           semesterId: semester.id,
-          relatedCourseCodes: [prereqCode],
-          message: `Missing prerequisite ${prereqCode} (must be completed in an earlier semester).`,
+          relatedCourseCodes: failure.relatedCourseCodes,
+          message: failure.message,
         });
-      } else if (prereqSemester.order >= semester.order) {
+      });
+    }
+
+    // Rule 2b: Co-requisites (same or earlier semester allowed)
+    for (const coreqCode of course.corequisites ?? []) {
+      const coreqEntry = plannedByCode.get(coreqCode);
+      if (!coreqEntry) {
         addIssue({
-          id: `prereq-order:${course.code}:${prereqCode}`,
-          ruleId: "PREREQUISITE_ORDER",
+          id: `coreq-missing:${course.code}:${coreqCode}`,
+          ruleId: "COREQUISITE_MISSING",
           severity: "error",
           scope: "course",
           courseCode: course.code,
           semesterId: semester.id,
-          relatedCourseCodes: [prereqCode],
-          message: `Prerequisite ${prereqCode} is in ${prereqSemester.label}; it must be completed strictly earlier than ${semester.label}.`,
+          relatedCourseCodes: [coreqCode],
+          message: `Missing co-requisite ${coreqCode} (must be taken in ${semester.label} or an earlier semester).`,
+        });
+      } else if (coreqEntry.semester.order > semester.order) {
+        addIssue({
+          id: `coreq-order:${course.code}:${coreqCode}`,
+          ruleId: "COREQUISITE_ORDER",
+          severity: "error",
+          scope: "course",
+          courseCode: course.code,
+          semesterId: semester.id,
+          relatedCourseCodes: [coreqCode],
+          message: `Co-requisite ${coreqCode} is in ${coreqEntry.semester.label}; it must be taken in ${semester.label} or earlier.`,
+        });
+      }
+    }
+
+    // Rule 2c: Anti-requisites (Non-allowed subjects)
+    for (const antiCode of antireqMap.get(course.code) ?? []) {
+      if (plannedByCode.has(antiCode)) {
+        addIssue({
+          id: `antireq:${course.code}:${antiCode}`,
+          ruleId: "ANTIREQUISITE_CONFLICT",
+          severity: "error",
+          scope: "course",
+          courseCode: course.code,
+          semesterId: semester.id,
+          relatedCourseCodes: [antiCode],
+          message: `Conflicts with ${antiCode} (non-allowed / anti-requisite subject cannot both be credited).`,
         });
       }
     }
@@ -327,20 +402,37 @@ export function getCourseDependencyChain(
   courseCatalog: Course[]
 ): CourseDependencyChain {
   const courseMap = new Map<string, Course>();
-  const unlocksMap = new Map<string, string[]>();
+  const unlocksMap = new Map<string, Set<string>>();
+  const antireqMap = new Map<string, Set<string>>();
+
+  const getDirectDeps = (course: Course): string[] => {
+    const deps = new Set<string>(extractPrerequisiteCodes(course.prerequisites));
+    for (const coreq of course.corequisites ?? []) {
+      deps.add(coreq);
+    }
+    return Array.from(deps);
+  };
 
   for (const course of courseCatalog) {
     courseMap.set(course.code, course);
-    for (const prereq of course.prerequisites) {
-      const list = unlocksMap.get(prereq) ?? [];
-      list.push(course.code);
-      unlocksMap.set(prereq, list);
+    for (const dep of getDirectDeps(course)) {
+      if (!unlocksMap.has(dep)) unlocksMap.set(dep, new Set());
+      unlocksMap.get(dep)!.add(course.code);
+    }
+    for (const anti of course.antirequisites ?? []) {
+      if (anti === course.code) continue;
+      if (!antireqMap.has(course.code)) antireqMap.set(course.code, new Set());
+      antireqMap.get(course.code)!.add(anti);
+      if (!antireqMap.has(anti)) antireqMap.set(anti, new Set());
+      antireqMap.get(anti)!.add(course.code);
     }
   }
 
   const target = courseMap.get(courseCode);
-  const directPrerequisites = target ? [...target.prerequisites] : [];
-  const directUnlocks = [...(unlocksMap.get(courseCode) ?? [])];
+  const directPrerequisites = target ? getDirectDeps(target) : [];
+  const directUnlocks = Array.from(unlocksMap.get(courseCode) ?? []);
+  const corequisites = target?.corequisites ? [...target.corequisites] : [];
+  const antirequisites = Array.from(antireqMap.get(courseCode) ?? []);
 
   // BFS upstream for all transitive prerequisites
   const allPrereqSet = new Set<string>();
@@ -351,7 +443,7 @@ export function getCourseDependencyChain(
     allPrereqSet.add(current);
     const node = courseMap.get(current);
     if (node) {
-      for (const nextPrereq of node.prerequisites) {
+      for (const nextPrereq of getDirectDeps(node)) {
         if (!allPrereqSet.has(nextPrereq)) {
           prereqQueue.push(nextPrereq);
         }
@@ -379,5 +471,7 @@ export function getCourseDependencyChain(
     allPrerequisites: Array.from(allPrereqSet),
     directUnlocks,
     allUnlocks: Array.from(allUnlockSet),
+    corequisites,
+    antirequisites,
   };
 }

@@ -10,8 +10,11 @@ import {
   Gauge,
   GitBranch,
   X,
+  ArrowRightLeft,
 } from "lucide-react";
 import type { Course, GradeStatus, PlannedCourse, SemesterSlot } from "@/lib/types";
+import { getPlannedItemKey } from "@/lib/types";
+import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { getUnimelbGrade } from "@/lib/wam";
 import { OPTIONAL_SEMESTERS } from "@/lib/semesters";
 import {
@@ -35,10 +38,11 @@ interface SemesterBoardProps {
   allowOverload: boolean;
   onToggleAllowOverload: () => void;
   validation: ValidationResult;
-  onRemoveCourse: (courseCode: string) => void;
-  onMoveCourse: (courseCode: string, targetSemesterId: string) => void;
-  onUpdateScore: (courseCode: string, score: number | null) => void;
-  onUpdateGradeStatus: (courseCode: string, status: GradeStatus) => void;
+  onRemoveCourse: (itemKey: string) => void;
+  onMoveCourse: (itemKey: string, targetSemesterId: string) => void;
+  onUpdateScore: (itemKey: string, score: number | null) => void;
+  onUpdateGradeStatus: (itemKey: string, status: GradeStatus) => void;
+  onOpenReplacePlaceholder: (itemKey: string) => void;
 }
 
 export function SemesterBoard({
@@ -60,13 +64,19 @@ export function SemesterBoard({
   onMoveCourse,
   onUpdateScore,
   onUpdateGradeStatus,
+  onOpenReplacePlaceholder,
 }: SemesterBoardProps) {
   const enabledSet = new Set(enabledOptionalSemesters);
   const prereqSet = new Set(dependencyChain?.allPrerequisites ?? []);
   const unlockSet = new Set(dependencyChain?.allUnlocks ?? []);
+  const coreqSet = new Set(dependencyChain?.corequisites ?? []);
+  const antireqSet = new Set(dependencyChain?.antirequisites ?? []);
   const selectedCourse = selectedCourseCode
     ? courseMap.get(selectedCourseCode)
     : undefined;
+  const selectedPrereqText = selectedCourse
+    ? formatPrerequisiteRule(selectedCourse.prerequisites)
+    : "";
 
   return (
     <section className="flex flex-1 flex-col gap-4">
@@ -140,11 +150,20 @@ export function SemesterBoard({
 
             <span className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800">
               <span className="h-2 w-2 rounded-full bg-violet-500" />
-              Prerequisites:{" "}
-              {dependencyChain.allPrerequisites.length > 0
-                ? dependencyChain.allPrerequisites.join(", ")
-                : "None"}
+              Prereq:{" "}
+              {selectedPrereqText
+                ? selectedPrereqText
+                : dependencyChain.allPrerequisites.length > 0
+                  ? dependencyChain.allPrerequisites.join(", ")
+                  : "None"}
             </span>
+
+            {dependencyChain.corequisites.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
+                <span className="h-2 w-2 rounded-full bg-sky-500" />
+                Co-req: {dependencyChain.corequisites.join(", ")}
+              </span>
+            )}
 
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -153,6 +172,13 @@ export function SemesterBoard({
                 ? dependencyChain.allUnlocks.join(", ")
                 : "None"}
             </span>
+
+            {dependencyChain.antirequisites.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                Cannot combine: {dependencyChain.antirequisites.join(", ")}
+              </span>
+            )}
           </div>
 
           <button
@@ -258,6 +284,8 @@ export function SemesterBoard({
                   items.map((planned) => {
                     const course = courseMap.get(planned.courseCode);
                     if (!course) return null;
+                    const itemKey = getPlannedItemKey(planned);
+                    const isPlaceholder = Boolean(course.isPlaceholder);
                     const grade = getUnimelbGrade(planned.score);
                     const cardIssues = validation.courseIssues[course.code] ?? [];
                     const hasCardError = cardIssues.some(
@@ -267,19 +295,33 @@ export function SemesterBoard({
                       (i) => i.severity === "warning"
                     );
 
-                    const isSelectedCard = selectedCourseCode === course.code;
-                    const isPrereqCard = prereqSet.has(course.code);
-                    const isUnlockCard = unlockSet.has(course.code);
+                    const isSelectedCard =
+                      !isPlaceholder && selectedCourseCode === course.code;
+                    const isCoreqCard = !isPlaceholder && coreqSet.has(course.code);
+                    const isAntireqCard =
+                      !isPlaceholder && antireqSet.has(course.code);
+                    const isPrereqCard =
+                      !isPlaceholder && !isCoreqCard && prereqSet.has(course.code);
+                    const isUnlockCard =
+                      !isPlaceholder && unlockSet.has(course.code);
                     const isDimmed =
                       selectedCourseCode !== null &&
                       !isSelectedCard &&
                       !isPrereqCard &&
+                      !isCoreqCard &&
+                      !isAntireqCard &&
                       !isUnlockCard;
 
                     let cardHighlightClass = "";
                     if (isSelectedCard) {
                       cardHighlightClass =
                         "border-[#094183] bg-white ring-2 ring-[#094183]/30 shadow-sm";
+                    } else if (isAntireqCard) {
+                      cardHighlightClass =
+                        "border-rose-400 bg-rose-50/75 ring-2 ring-rose-300/70";
+                    } else if (isCoreqCard) {
+                      cardHighlightClass =
+                        "border-sky-400 bg-sky-50/70 ring-2 ring-sky-300/70";
                     } else if (isPrereqCard) {
                       cardHighlightClass =
                         "border-violet-400 bg-violet-50/70 ring-2 ring-violet-300/70";
@@ -292,6 +334,9 @@ export function SemesterBoard({
                     } else if (hasCardWarning) {
                       cardHighlightClass =
                         "border-amber-300 bg-amber-50/40 hover:border-amber-400";
+                    } else if (isPlaceholder) {
+                      cardHighlightClass =
+                        "border-dashed border-slate-300 bg-slate-50/70 hover:border-[#094183]/50 hover:bg-white";
                     } else {
                       cardHighlightClass =
                         "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white";
@@ -299,13 +344,21 @@ export function SemesterBoard({
 
                     return (
                       <div
-                        key={planned.courseCode}
+                        key={itemKey}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onToggleSelectCourse(course.code);
+                          if (!isPlaceholder) {
+                            onToggleSelectCourse(course.code);
+                          }
                         }}
-                        title="Click to highlight prerequisites and unlocked courses"
-                        className={`cursor-pointer rounded-lg border p-3 transition-all ${cardHighlightClass} ${
+                        title={
+                          isPlaceholder
+                            ? "Generic placeholder slot — click Replace to choose a concrete course"
+                            : "Click to highlight prerequisites and unlocked courses"
+                        }
+                        className={`rounded-lg border p-3 transition-all ${
+                          isPlaceholder ? "" : "cursor-pointer"
+                        } ${cardHighlightClass} ${
                           isDimmed ? "opacity-45 hover:opacity-85" : ""
                         }`}
                       >
@@ -315,6 +368,11 @@ export function SemesterBoard({
                               <span className="font-mono text-xs font-bold text-slate-900">
                                 {course.code}
                               </span>
+                              {isPlaceholder && (
+                                <span className="rounded border border-dashed border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  Slot
+                                </span>
+                              )}
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                   course.category === "Science"
@@ -335,6 +393,16 @@ export function SemesterBoard({
                                   Selected
                                 </span>
                               )}
+                              {isAntireqCard && (
+                                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                  Conflict
+                                </span>
+                              )}
+                              {isCoreqCard && (
+                                <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                  Co-req
+                                </span>
+                              )}
                               {isPrereqCard && (
                                 <span className="rounded-full bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                                   Prereq
@@ -351,17 +419,33 @@ export function SemesterBoard({
                             </p>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onRemoveCourse(course.code);
-                            }}
-                            title="Remove course"
-                            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {isPlaceholder && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenReplacePlaceholder(itemKey);
+                                }}
+                                title="Replace placeholder with a concrete course"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#094183]/25 bg-[#094183]/5 px-2 py-1 text-[11px] font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15"
+                              >
+                                <ArrowRightLeft className="h-3 w-3" />
+                                Replace
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRemoveCourse(itemKey);
+                              }}
+                              title="Remove course"
+                              className="rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Course-level validation issues */}
@@ -403,13 +487,13 @@ export function SemesterBoard({
                               onChange={(e) => {
                                 const raw = e.target.value;
                                 if (raw === "") {
-                                  onUpdateScore(course.code, null);
+                                  onUpdateScore(itemKey, null);
                                   return;
                                 }
                                 const parsed = Number(raw);
                                 if (!Number.isNaN(parsed)) {
                                   const clamped = Math.max(0, Math.min(100, parsed));
-                                  onUpdateScore(course.code, clamped);
+                                  onUpdateScore(itemKey, clamped);
                                 }
                               }}
                               className="w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-900 focus:border-[#094183] focus:outline-none"
@@ -423,7 +507,7 @@ export function SemesterBoard({
                               type="button"
                               onClick={() =>
                                 onUpdateGradeStatus(
-                                  course.code,
+                                  itemKey,
                                   planned.gradeStatus === "actual"
                                     ? "expected"
                                     : "actual"
@@ -453,7 +537,7 @@ export function SemesterBoard({
                           <select
                             aria-label={`Move ${course.code} to semester`}
                             value={planned.semesterId}
-                            onChange={(e) => onMoveCourse(course.code, e.target.value)}
+                            onChange={(e) => onMoveCourse(itemKey, e.target.value)}
                             className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 focus:border-[#094183] focus:outline-none"
                           >
                             {visibleSemesters.map((s) => (

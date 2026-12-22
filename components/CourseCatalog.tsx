@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Search, Plus, Check, Trash2 } from "lucide-react";
+import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import type { Course, CourseCategory, CourseLevel, SemesterSlot } from "@/lib/types";
 
 interface CourseCatalogProps {
   catalog: Course[];
   plannedCodes: Set<string>;
+  plannedCounts: Map<string, number>;
   visibleSemesters: SemesterSlot[];
   selectedSemesterId: string;
   onSelectSemester: (semesterId: string) => void;
@@ -18,6 +20,7 @@ interface CourseCatalogProps {
 export function CourseCatalog({
   catalog,
   plannedCodes,
+  plannedCounts,
   visibleSemesters,
   selectedSemesterId,
   onSelectSemester,
@@ -26,13 +29,36 @@ export function CourseCatalog({
   onDeleteCustomCourse,
 }: CourseCatalogProps) {
   const [query, setQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<"All" | CourseCategory>("All");
+  const [categoryFilter, setCategoryFilter] = useState<
+    "All" | CourseCategory | "Slots"
+  >("All");
   const [levelFilter, setLevelFilter] = useState<"All" | CourseLevel>("All");
+
+  const antireqLookup = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const link = (a: string, b: string) => {
+      if (a === b) return;
+      if (!map.has(a)) map.set(a, new Set());
+      map.get(a)!.add(b);
+    };
+    for (const c of catalog) {
+      for (const anti of c.antirequisites ?? []) {
+        link(c.code, anti);
+        link(anti, c.code);
+      }
+    }
+    return map;
+  }, [catalog]);
 
   const filteredCourses = useMemo(() => {
     const q = query.trim().toLowerCase();
     return catalog.filter((course) => {
-      if (categoryFilter !== "All" && course.category !== categoryFilter) {
+      if (categoryFilter === "Slots") {
+        if (!course.isPlaceholder) return false;
+      } else if (
+        categoryFilter !== "All" &&
+        course.category !== categoryFilter
+      ) {
         return false;
       }
       if (levelFilter !== "All" && course.level !== levelFilter) {
@@ -101,7 +127,7 @@ export function CourseCatalog({
         {/* Category & Level Filters */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-1">
-            {(["All", "Science", "Breadth"] as const).map((cat) => (
+            {(["All", "Science", "Breadth", "Slots"] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -144,7 +170,17 @@ export function CourseCatalog({
           </div>
         ) : (
           filteredCourses.map((course) => {
-            const isAdded = plannedCodes.has(course.code);
+            const isPlaceholder = Boolean(course.isPlaceholder);
+            const addedCount = plannedCounts.get(course.code) ?? 0;
+            const isAdded = !isPlaceholder && plannedCodes.has(course.code);
+            const prereqSummary = formatPrerequisiteRule(course.prerequisites);
+            const antireqCodes = Array.from(
+              antireqLookup.get(course.code) ?? []
+            );
+            const conflictingPlanned = !isAdded
+              ? antireqCodes.filter((code) => plannedCodes.has(code))
+              : [];
+
             return (
               <div
                 key={course.code}
@@ -155,6 +191,11 @@ export function CourseCatalog({
                     <span className="font-mono text-xs font-bold text-slate-900">
                       {course.code}
                     </span>
+                    {isPlaceholder && (
+                      <span className="rounded border border-dashed border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                        Repeatable Slot
+                      </span>
+                    )}
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                         course.category === "Science"
@@ -172,14 +213,31 @@ export function CourseCatalog({
                         Custom
                       </span>
                     )}
+                    {conflictingPlanned.length > 0 && (
+                      <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                        Conflicts w/ {conflictingPlanned.join(", ")}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-xs font-medium text-slate-700">
                     {course.name}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400">
                     <span>Terms: {course.semesters.join(", ")}</span>
-                    {course.prerequisites.length > 0 && (
-                      <span>Prereq: {course.prerequisites.join(", ")}</span>
+                    {prereqSummary && (
+                      <span className="text-slate-500">
+                        Prereq: {prereqSummary}
+                      </span>
+                    )}
+                    {course.corequisites && course.corequisites.length > 0 && (
+                      <span className="text-sky-600">
+                        Co-req: {course.corequisites.join(", ")}
+                      </span>
+                    )}
+                    {antireqCodes.length > 0 && (
+                      <span className="text-rose-500">
+                        Excludes: {antireqCodes.join(", ")}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -209,6 +267,11 @@ export function CourseCatalog({
                       <>
                         <Check className="h-3.5 w-3.5" />
                         Added
+                      </>
+                    ) : isPlaceholder && addedCount > 0 ? (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        Add ({addedCount})
                       </>
                     ) : (
                       <>

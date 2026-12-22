@@ -1,3 +1,4 @@
+import { isValidCoursePrerequisites } from "./prerequisites";
 import type { Course, DegreePlan, PlannedCourse } from "./types";
 
 export const STORAGE_KEY = "unimelb-bsc-planner-v2";
@@ -12,6 +13,9 @@ export const EMPTY_DEGREE_PLAN: DegreePlan = {
 function isValidPlannedCourse(item: unknown): item is PlannedCourse {
   if (!item || typeof item !== "object") return false;
   const obj = item as Record<string, unknown>;
+  const validId =
+    obj.id === undefined ||
+    (typeof obj.id === "string" && obj.id.trim().length > 0);
   const validScore =
     obj.score === null ||
     (typeof obj.score === "number" &&
@@ -20,6 +24,7 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
       obj.score <= 100);
 
   return (
+    validId &&
     typeof obj.courseCode === "string" &&
     obj.courseCode.trim().length > 0 &&
     typeof obj.semesterId === "string" &&
@@ -32,6 +37,15 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
 function isValidCustomCourse(item: unknown): item is Course {
   if (!item || typeof item !== "object") return false;
   const obj = item as Record<string, unknown>;
+  const validCoreqs =
+    obj.corequisites === undefined ||
+    (Array.isArray(obj.corequisites) &&
+      obj.corequisites.every((c) => typeof c === "string"));
+  const validAntireqs =
+    obj.antirequisites === undefined ||
+    (Array.isArray(obj.antirequisites) &&
+      obj.antirequisites.every((c) => typeof c === "string"));
+
   return (
     typeof obj.code === "string" &&
     obj.code.trim().length > 0 &&
@@ -42,7 +56,9 @@ function isValidCustomCourse(item: unknown): item is Course {
     (obj.level === 1 || obj.level === 2 || obj.level === 3) &&
     (obj.category === "Science" || obj.category === "Breadth") &&
     Array.isArray(obj.semesters) &&
-    Array.isArray(obj.prerequisites)
+    isValidCoursePrerequisites(obj.prerequisites) &&
+    validCoreqs &&
+    validAntireqs
   );
 }
 

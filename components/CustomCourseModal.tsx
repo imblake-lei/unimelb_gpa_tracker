@@ -26,6 +26,8 @@ export function CustomCourseModal({
   const [level, setLevel] = useState<CourseLevel>(1);
   const [semesters, setSemesters] = useState<TermType[]>(["S1", "S2"]);
   const [prereqsText, setPrereqsText] = useState("");
+  const [coreqsText, setCoreqsText] = useState("");
+  const [antireqsText, setAntireqsText] = useState("");
   const [addToBoard, setAddToBoard] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,10 +64,19 @@ export function CustomCourseModal({
       return;
     }
 
-    const prerequisites = prereqsText
-      .split(",")
-      .map((s) => s.trim().toUpperCase())
-      .filter((s) => s.length > 0 && s !== normalizedCode);
+    const parseCodeList = (raw: string) =>
+      Array.from(
+        new Set(
+          raw
+            .split(",")
+            .map((s) => s.trim().toUpperCase())
+            .filter((s) => s.length > 0 && s !== normalizedCode)
+        )
+      );
+
+    const prerequisites = parseCodeList(prereqsText);
+    const corequisites = parseCodeList(coreqsText);
+    const antirequisites = parseCodeList(antireqsText);
 
     const newCourse: Course = {
       code: normalizedCode,
@@ -74,7 +85,9 @@ export function CustomCourseModal({
       level,
       category,
       semesters,
-      prerequisites: Array.from(new Set(prerequisites)),
+      prerequisites,
+      ...(corequisites.length > 0 ? { corequisites } : {}),
+      ...(antirequisites.length > 0 ? { antirequisites } : {}),
       isCustom: true,
     };
 
@@ -258,6 +271,36 @@ export function CustomCourseModal({
               placeholder="e.g. COMP10002, MAST10007"
               className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Co-requisites{" "}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={coreqsText}
+                onChange={(e) => setCoreqsText(e.target.value)}
+                placeholder="e.g. MAST10006"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Anti-requisites{" "}
+                <span className="font-normal text-slate-400">(excludes)</span>
+              </label>
+              <input
+                type="text"
+                value={antireqsText}
+                onChange={(e) => setAntireqsText(e.target.value)}
+                placeholder="e.g. COMP20003"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+              />
+            </div>
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">

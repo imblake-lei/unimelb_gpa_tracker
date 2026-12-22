@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import coursesData from "../data/courses.json";
+import { PLACEHOLDER_COURSES } from "./placeholders";
+import { formatPrerequisiteRule } from "./prerequisites";
 import type { Course, PlannedCourse } from "./types";
 import { getCourseDependencyChain, validateDegreePlan } from "./validator";
+import { calculateWamSummary } from "./wam";
 
 const catalog = coursesData as Course[];
 
@@ -323,5 +326,323 @@ describe("getCourseDependencyChain", () => {
     const chain = getCourseDependencyChain("TEST10001", cyclicCatalog);
     expect(chain.allPrerequisites).toEqual(["TEST10002"]);
     expect(chain.allUnlocks).toEqual(["TEST10002"]);
+  });
+
+  it("extracts OR prerequisites and symmetric anti-requisites from complex rules", () => {
+    const comp30023Chain = getCourseDependencyChain("COMP30023", catalog);
+    expect(comp30023Chain.directPrerequisites).toEqual(
+      expect.arrayContaining(["COMP20007", "COMP20003"])
+    );
+    expect(comp30023Chain.allPrerequisites).toEqual(
+      expect.arrayContaining(["COMP20007", "COMP20003", "COMP10002", "COMP10001"])
+    );
+
+    const mast10005Chain = getCourseDependencyChain("MAST10005", catalog);
+    expect(mast10005Chain.antirequisites).toContain("MAST10008");
+  });
+});
+
+describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisites", () => {
+  it("evaluates anyOf (OR) prerequisites for COMP30023 (COMP20007 or COMP20003)", () => {
+    // Satisfied via COMP20003 alone (alternative to COMP20007)
+    const via20003 = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["COMP20003", "Y2-S2"],
+      ["COMP30023", "Y3-S1"],
+    ]);
+    const resPass = validateDegreePlan(via20003, catalog);
+    expect(resPass.courseIssues["COMP30023"] ?? []).toHaveLength(0);
+
+    // Neither taken -> PREREQUISITE_MISSING with readable OR message
+    const neither = makePlan([["COMP30023", "Y3-S1"]]);
+    const resMissing = validateDegreePlan(neither, catalog);
+    const missingIssue = resMissing.courseIssues["COMP30023"]?.find(
+      (i) => i.ruleId === "PREREQUISITE_MISSING"
+    );
+    expect(missingIssue).toBeDefined();
+    expect(missingIssue?.message).toContain("COMP20007 or COMP20003");
+    expect(missingIssue?.relatedCourseCodes).toEqual(["COMP20007", "COMP20003"]);
+
+    // One branch taken in same/later semester -> PREREQUISITE_ORDER
+    const wrongOrder = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["COMP20007", "Y3-S1"],
+      ["COMP30023", "Y3-S1"],
+    ]);
+    const resOrder = validateDegreePlan(wrongOrder, catalog);
+    expect(
+      resOrder.courseIssues["COMP30023"]?.some(
+        (i) => i.ruleId === "PREREQUISITE_ORDER" && i.severity === "error"
+      )
+    ).toBe(true);
+  });
+
+  it("evaluates nested (allOf inside anyOf) rules for MAST20004", () => {
+    // Path A: MAST10006 + MAST10007 -> passes
+    const standardPath = makePlan([
+      ["MAST10005", "Y1-S1"],
+      ["MAST10006", "Y1-S2"],
+      ["MAST10007", "Y1-S2"],
+      ["MAST20004", "Y2-S1"],
+    ]);
+    expect(
+      validateDegreePlan(standardPath, catalog).courseIssues["MAST20004"] ?? []
+    ).toHaveLength(0);
+
+    // Path B: MAST10008 -> MAST10009 (Accelerated Math) -> passes
+    const accelPath = makePlan([
+      ["MAST10008", "Y1-S1"],
+      ["MAST10009", "Y1-S2"],
+      ["MAST20004", "Y2-S1"],
+    ]);
+    expect(
+      validateDegreePlan(accelPath, catalog).courseIssues["MAST20004"] ?? []
+    ).toHaveLength(0);
+
+    // Partial Path A (only MAST10006, missing MAST10007 and MAST10009) -> fails
+    const partialPath = makePlan([
+      ["MAST10005", "Y1-S1"],
+      ["MAST10006", "Y1-S2"],
+      ["MAST20004", "Y2-S1"],
+    ]);
+    const partialRes = validateDegreePlan(partialPath, catalog);
+    expect(
+      partialRes.courseIssues["MAST20004"]?.some(
+        (i) => i.ruleId === "PREREQUISITE_MISSING"
+      )
+    ).toBe(true);
+  });
+
+  it("enforces minCredits prerequisite threshold (overall and filtered by level/category)", () => {
+    // COMP30022 requires SWEN20003, INFO20003, and >= 150 prior credits
+    const tooFewCredits = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["SWEN20003", "Y2-S1"],
+      ["INFO20003", "Y2-S1"],
+      ["COMP30022", "Y2-S2"], // only 50 prior credits < 150
+    ]);
+    const res = validateDegreePlan(tooFewCredits, catalog);
+    const creditIssue = res.courseIssues["COMP30022"]?.find(
+      (i) => i.ruleId === "PREREQUISITE_CREDITS"
+    );
+    expect(creditIssue).toBeDefined();
+    expect(creditIssue?.severity).toBe("error");
+    expect(creditIssue?.message).toContain("at least 150 credits");
+    expect(creditIssue?.message).toContain("currently 50");
+
+    // Filtered minCredits (e.g., 25 Level 1 Breadth credits)
+    const customCatalog: Course[] = [
+      ...catalog,
+      {
+        code: "BREADTH30099",
+        name: "Capstone Breadth",
+        credits: 12.5,
+        level: 3,
+        category: "Breadth",
+        semesters: ["S1", "S2"],
+        prerequisites: {
+          type: "minCredits",
+          credits: 25,
+          level: 1,
+          category: "Breadth",
+        },
+      },
+    ];
+
+    const onlyOneL1Breadth = makePlan([
+      ["ECON10004", "Y1-S1"], // 12.5 L1 Breadth
+      ["COMP10001", "Y1-S1"], // 12.5 L1 Science (does not count)
+      ["BREADTH30099", "Y2-S1"],
+    ]);
+    expect(
+      validateDegreePlan(onlyOneL1Breadth, customCatalog).courseIssues[
+        "BREADTH30099"
+      ]?.some((i) => i.ruleId === "PREREQUISITE_CREDITS")
+    ).toBe(true);
+
+    const twoL1Breadth = makePlan([
+      ["ECON10004", "Y1-S1"],
+      ["FNCE10002", "Y1-S1"],
+      ["BREADTH30099", "Y2-S1"],
+    ]);
+    expect(
+      validateDegreePlan(twoL1Breadth, customCatalog).courseIssues[
+        "BREADTH30099"
+      ] ?? []
+    ).toHaveLength(0);
+  });
+
+  it("flags anti-requisite conflicts symmetrically on both conflicting courses", () => {
+    // COMP20007 and COMP20003 cannot both be credited
+    const algoConflict = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["COMP20007", "Y2-S1"],
+      ["COMP20003", "Y2-S2"],
+    ]);
+    const res = validateDegreePlan(algoConflict, catalog);
+    expect(res.isValid).toBe(false);
+    expect(
+      res.courseIssues["COMP20007"]?.some(
+        (i) =>
+          i.ruleId === "ANTIREQUISITE_CONFLICT" &&
+          i.relatedCourseCodes?.includes("COMP20003")
+      )
+    ).toBe(true);
+    expect(
+      res.courseIssues["COMP20003"]?.some(
+        (i) =>
+          i.ruleId === "ANTIREQUISITE_CONFLICT" &&
+          i.relatedCourseCodes?.includes("COMP20007")
+      )
+    ).toBe(true);
+
+    // Asymmetric declaration: MAST10008 lists MAST10005, MAST10005 does not list MAST10008
+    const mathConflict = makePlan([
+      ["MAST10005", "Y1-S1"],
+      ["MAST10008", "Y1-S1"],
+    ]);
+    const mathRes = validateDegreePlan(mathConflict, catalog);
+    expect(
+      mathRes.courseIssues["MAST10005"]?.some(
+        (i) => i.ruleId === "ANTIREQUISITE_CONFLICT"
+      )
+    ).toBe(true);
+    expect(
+      mathRes.courseIssues["MAST10008"]?.some(
+        (i) => i.ruleId === "ANTIREQUISITE_CONFLICT"
+      )
+    ).toBe(true);
+  });
+
+  it("validates co-requisites (same or earlier semester passes; missing or later fails)", () => {
+    const coreqCatalog: Course[] = [
+      ...catalog,
+      {
+        code: "COMP20099",
+        name: "Concurrent Systems Lab",
+        credits: 12.5,
+        level: 2,
+        category: "Science",
+        semesters: ["S1", "S2"],
+        prerequisites: [],
+        corequisites: ["COMP10002"],
+      },
+    ];
+
+    // Same semester -> valid
+    const sameSem = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["COMP20099", "Y1-S2"],
+    ]);
+    expect(
+      validateDegreePlan(sameSem, coreqCatalog).courseIssues["COMP20099"] ?? []
+    ).toHaveLength(0);
+
+    // Earlier semester -> valid
+    const earlierSem = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+      ["COMP20099", "Y2-S1"],
+    ]);
+    expect(
+      validateDegreePlan(earlierSem, coreqCatalog).courseIssues["COMP20099"] ??
+        []
+    ).toHaveLength(0);
+
+    // Missing -> COREQUISITE_MISSING error
+    const missing = makePlan([["COMP20099", "Y1-S2"]]);
+    expect(
+      validateDegreePlan(missing, coreqCatalog).courseIssues["COMP20099"]?.some(
+        (i) => i.ruleId === "COREQUISITE_MISSING" && i.severity === "error"
+      )
+    ).toBe(true);
+
+    // Later semester -> COREQUISITE_ORDER error
+    const laterSem = makePlan([
+      ["COMP10001", "Y1-S1"],
+      ["COMP20099", "Y1-S1"],
+      ["COMP10002", "Y1-S2"],
+    ]);
+    expect(
+      validateDegreePlan(laterSem, coreqCatalog).courseIssues[
+        "COMP20099"
+      ]?.some((i) => i.ruleId === "COREQUISITE_ORDER" && i.severity === "error")
+    ).toBe(true);
+  });
+
+  it("formats prerequisite AST rules into readable expressions", () => {
+    expect(formatPrerequisiteRule([])).toBe("");
+    expect(formatPrerequisiteRule(["COMP10001"])).toBe("COMP10001");
+    expect(formatPrerequisiteRule(["SWEN20003", "INFO20003"])).toBe(
+      "SWEN20003 and INFO20003"
+    );
+    expect(
+      formatPrerequisiteRule({
+        type: "allOf",
+        rules: [
+          { type: "course", code: "COMP10002" },
+          {
+            type: "anyOf",
+            rules: [
+              { type: "course", code: "MAST10006" },
+              { type: "course", code: "MAST10008" },
+            ],
+          },
+        ],
+      })
+    ).toBe("COMP10002 and (MAST10006 or MAST10008)");
+    expect(
+      formatPrerequisiteRule({
+        type: "anyOf",
+        rules: [
+          {
+            type: "allOf",
+            rules: [
+              { type: "course", code: "MAST10006" },
+              { type: "course", code: "MAST10007" },
+            ],
+          },
+          { type: "course", code: "MAST10009" },
+        ],
+      })
+    ).toBe("(MAST10006 and MAST10007) or MAST10009");
+  });
+
+  it("counts repeatable placeholder slots toward credits, quotas, minCredits, and optional WAM", () => {
+    const fullCatalog = [...catalog, ...PLACEHOLDER_COURSES];
+    const plan: PlannedCourse[] = [
+      // 4 repeatable Breadth slots = 50 Breadth credits (satisfies Breadth min 50, L1 Breadth 25 <= 37.5)
+      { id: "BREADTH-L1#1", courseCode: "BREADTH-L1", semesterId: "Y1-S1", score: 80, gradeStatus: "expected" },
+      { id: "BREADTH-L1#2", courseCode: "BREADTH-L1", semesterId: "Y1-Summer", score: null, gradeStatus: "expected" },
+      { id: "BREADTH-L2#1", courseCode: "BREADTH-L2", semesterId: "Y2-S1", score: null, gradeStatus: "expected" },
+      { id: "BREADTH-L2#2", courseCode: "BREADTH-L2", semesterId: "Y2-S2", score: null, gradeStatus: "expected" },
+      // 6 Level 3 Science slots = 75 L3 Science credits (satisfies L3 min 75 and L3 Science min 50)
+      { id: "SCIENCE-L3#1", courseCode: "SCIENCE-L3", semesterId: "Y3-S1", score: 90, gradeStatus: "expected" },
+      { id: "SCIENCE-L3#2", courseCode: "SCIENCE-L3", semesterId: "Y3-S1", score: null, gradeStatus: "expected" },
+      { id: "SCIENCE-L3#3", courseCode: "SCIENCE-L3", semesterId: "Y3-S1", score: null, gradeStatus: "expected" },
+      { id: "SCIENCE-L3#4", courseCode: "SCIENCE-L3", semesterId: "Y3-S1", score: null, gradeStatus: "expected" },
+      { id: "SCIENCE-L3#5", courseCode: "SCIENCE-L3", semesterId: "Y3-S2", score: null, gradeStatus: "expected" },
+      { id: "SCIENCE-L3#6", courseCode: "SCIENCE-L3", semesterId: "Y3-S2", score: null, gradeStatus: "expected" },
+    ];
+
+    const validation = validateDegreePlan(plan, fullCatalog);
+    expect(validation.isValid).toBe(true);
+    expect(validation.errorCount).toBe(0);
+    expect(validation.warningCount).toBe(0); // Summer placeholder has no TERM_NOT_OFFERED warning
+
+    const wam = calculateWamSummary(plan, fullCatalog);
+    expect(wam.credits.total).toBe(125);
+    expect(wam.credits.breadth).toBe(50);
+    expect(wam.credits.level1Breadth).toBe(25);
+    expect(wam.credits.level3Science).toBe(75);
+    // Only the two scored placeholders (80 and 90, 12.5 pts each) contribute to Projected WAM
+    expect(wam.projectedGradedCredits).toBe(25);
+    expect(wam.projectedWam).toBe(85);
+    expect(wam.actualWam).toBeNull();
   });
 });

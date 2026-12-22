@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Course, GradeStatus, PlannedCourse } from "@/lib/types";
+import { getPlannedItemKey } from "@/lib/types";
+import {
+  PLACEHOLDER_COURSES,
+  createPlaceholderInstanceId,
+} from "@/lib/placeholders";
 import { getVisibleSemesters } from "@/lib/semesters";
 import { calculateWamSummary } from "@/lib/wam";
 import { getCourseDependencyChain, validateDegreePlan } from "@/lib/validator";
@@ -15,6 +20,7 @@ import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
 import { CourseCatalog } from "./CourseCatalog";
 import { CustomCourseModal } from "./CustomCourseModal";
+import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -28,6 +34,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
   const [allowOverload, setAllowOverload] = useState<boolean>(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
+  const [replacingItemKey, setReplacingItemKey] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<{
     type: "success" | "error";
     text: string;
@@ -59,7 +66,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   }, [isHydrated, plannedCourses, enabledOptionalSemesters, allowOverload, customCourses]);
 
   const fullCatalog = useMemo(
-    () => [...initialCatalog, ...customCourses],
+    () => [...initialCatalog, ...PLACEHOLDER_COURSES, ...customCourses],
     [initialCatalog, customCourses]
   );
 
@@ -75,6 +82,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     }
     return map;
   }, [fullCatalog]);
+
+  const plannedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of plannedCourses) {
+      counts.set(p.courseCode, (counts.get(p.courseCode) ?? 0) + 1);
+    }
+    return counts;
+  }, [plannedCourses]);
 
   const plannedCodes = useMemo(
     () => new Set(plannedCourses.map((p) => p.courseCode)),
@@ -119,11 +134,19 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleAddCourse = (courseCode: string, semesterId: string) => {
+    const course = courseMap.get(courseCode);
+    const isPlaceholder = Boolean(course?.isPlaceholder);
+
     setPlannedCourses((prev) => {
-      if (prev.some((p) => p.courseCode === courseCode)) return prev;
+      if (!isPlaceholder && prev.some((p) => p.courseCode === courseCode)) {
+        return prev;
+      }
       return [
         ...prev,
         {
+          ...(isPlaceholder
+            ? { id: createPlaceholderInstanceId(courseCode) }
+            : {}),
           courseCode,
           semesterId,
           score: null,
@@ -133,33 +156,63 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     });
   };
 
-  const handleRemoveCourse = (courseCode: string) => {
-    setPlannedCourses((prev) => prev.filter((p) => p.courseCode !== courseCode));
-    setSelectedCourseCode((prev) => (prev === courseCode ? null : prev));
+  const handleRemoveCourse = (itemKey: string) => {
+    const target = plannedCourses.find((p) => getPlannedItemKey(p) === itemKey);
+    setPlannedCourses((prev) =>
+      prev.filter((p) => getPlannedItemKey(p) !== itemKey)
+    );
+    if (target && selectedCourseCode === target.courseCode) {
+      setSelectedCourseCode(null);
+    }
   };
 
   const handleToggleSelectCourse = (courseCode: string) => {
     setSelectedCourseCode((prev) => (prev === courseCode ? null : courseCode));
   };
 
-  const handleMoveCourse = (courseCode: string, targetSemesterId: string) => {
+  const handleMoveCourse = (itemKey: string, targetSemesterId: string) => {
     setPlannedCourses((prev) =>
       prev.map((p) =>
-        p.courseCode === courseCode ? { ...p, semesterId: targetSemesterId } : p
+        getPlannedItemKey(p) === itemKey
+          ? { ...p, semesterId: targetSemesterId }
+          : p
       )
     );
   };
 
-  const handleUpdateScore = (courseCode: string, score: number | null) => {
+  const handleUpdateScore = (itemKey: string, score: number | null) => {
     setPlannedCourses((prev) =>
-      prev.map((p) => (p.courseCode === courseCode ? { ...p, score } : p))
+      prev.map((p) => (getPlannedItemKey(p) === itemKey ? { ...p, score } : p))
     );
   };
 
-  const handleUpdateGradeStatus = (courseCode: string, gradeStatus: GradeStatus) => {
+  const handleUpdateGradeStatus = (
+    itemKey: string,
+    gradeStatus: GradeStatus
+  ) => {
     setPlannedCourses((prev) =>
-      prev.map((p) => (p.courseCode === courseCode ? { ...p, gradeStatus } : p))
+      prev.map((p) =>
+        getPlannedItemKey(p) === itemKey ? { ...p, gradeStatus } : p
+      )
     );
+  };
+
+  const handleReplacePlaceholder = (itemKey: string, newCourseCode: string) => {
+    setPlannedCourses((prev) => {
+      if (prev.some((p) => p.courseCode === newCourseCode)) {
+        return prev;
+      }
+      return prev.map((p) => {
+        if (getPlannedItemKey(p) !== itemKey) return p;
+        return {
+          courseCode: newCourseCode,
+          semesterId: p.semesterId,
+          score: p.score,
+          gradeStatus: p.gradeStatus,
+        };
+      });
+    });
+    setReplacingItemKey(null);
   };
 
   const handleLoadDemoPlan = () => {
@@ -314,11 +367,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           onMoveCourse={handleMoveCourse}
           onUpdateScore={handleUpdateScore}
           onUpdateGradeStatus={handleUpdateGradeStatus}
+          onOpenReplacePlaceholder={(itemKey) => setReplacingItemKey(itemKey)}
         />
 
         <CourseCatalog
           catalog={fullCatalog}
           plannedCodes={plannedCodes}
+          plannedCounts={plannedCounts}
           visibleSemesters={visibleSemesters}
           selectedSemesterId={selectedSemesterId}
           onSelectSemester={setSelectedSemesterId}
@@ -336,6 +391,32 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           onCreateCourse={handleCreateCustomCourse}
         />
       )}
+
+      {replacingItemKey &&
+        (() => {
+          const item = plannedCourses.find(
+            (p) => getPlannedItemKey(p) === replacingItemKey
+          );
+          const placeholderCourse = item
+            ? courseMap.get(item.courseCode)
+            : undefined;
+          if (!item || !placeholderCourse) return null;
+          const semLabel =
+            visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
+            item.semesterId;
+          return (
+            <ReplacePlaceholderModal
+              placeholderCourse={placeholderCourse}
+              semesterLabel={semLabel}
+              catalog={fullCatalog}
+              plannedCodes={plannedCodes}
+              onReplace={(newCode) =>
+                handleReplacePlaceholder(replacingItemKey, newCode)
+              }
+              onClose={() => setReplacingItemKey(null)}
+            />
+          );
+        })()}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
         Course offerings and prerequisites are for planning reference only — always verify

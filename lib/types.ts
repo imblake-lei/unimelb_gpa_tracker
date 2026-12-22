@@ -4,6 +4,24 @@ export type CourseLevel = 1 | 2 | 3;
 
 export type TermType = "S1" | "S2" | "Summer" | "Winter";
 
+export type PrerequisiteRule =
+  | { type: "course"; code: string }
+  | { type: "allOf"; rules: PrerequisiteRule[] }
+  | { type: "anyOf"; rules: PrerequisiteRule[] }
+  | {
+      type: "minCredits";
+      credits: number;
+      level?: CourseLevel;
+      category?: CourseCategory;
+    };
+
+/**
+ * Backward-compatible prerequisite definition:
+ * - string[]: legacy shorthand meaning ALL listed courses are required.
+ * - PrerequisiteRule: recursive Boolean AST supporting allOf, anyOf, and minCredits.
+ */
+export type CoursePrerequisites = string[] | PrerequisiteRule;
+
 export interface Course {
   code: string;
   name: string;
@@ -11,8 +29,11 @@ export interface Course {
   level: CourseLevel;
   category: CourseCategory;
   semesters: TermType[];
-  prerequisites: string[];
+  prerequisites: CoursePrerequisites;
+  corequisites?: string[];
+  antirequisites?: string[];
   isCustom?: boolean;
+  isPlaceholder?: boolean;
 }
 
 export interface SemesterSlot {
@@ -27,10 +48,16 @@ export interface SemesterSlot {
 export type GradeStatus = "actual" | "expected";
 
 export interface PlannedCourse {
+  /** Unique instance ID (used for repeatable placeholder slots; optional for backward compatibility). */
+  id?: string;
   courseCode: string;
   semesterId: string;
   score: number | null; // 0-100, or null if not entered yet
   gradeStatus: GradeStatus;
+}
+
+export function getPlannedItemKey(planned: PlannedCourse): string {
+  return planned.id ?? planned.courseCode;
 }
 
 export interface DegreePlan {

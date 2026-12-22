@@ -51,7 +51,8 @@
     "level": 1,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": []
+    "prerequisites": [],
+    "antirequisites": ["MAST10005", "MAST10007"]
   },
   {
     "code": "MAST10009",
@@ -60,7 +61,8 @@
     "level": 1,
     "category": "Science",
     "semesters": ["S2"],
-    "prerequisites": ["MAST10008"]
+    "prerequisites": ["MAST10008"],
+    "antirequisites": ["MAST10006"]
   },
   {
     "code": "MAST10010",
@@ -96,7 +98,8 @@
     "level": 2,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": ["COMP10002"]
+    "prerequisites": ["COMP10002"],
+    "antirequisites": ["COMP20003"]
   },
   {
     "code": "COMP20003",
@@ -105,7 +108,8 @@
     "level": 2,
     "category": "Science",
     "semesters": ["S2"],
-    "prerequisites": ["COMP10002"]
+    "prerequisites": ["COMP10002"],
+    "antirequisites": ["COMP20007"]
   },
   {
     "code": "COMP20008",
@@ -141,7 +145,19 @@
     "level": 2,
     "category": "Science",
     "semesters": ["S1", "S2"],
-    "prerequisites": ["MAST10006", "MAST10007"]
+    "prerequisites": {
+      "type": "anyOf",
+      "rules": [
+        {
+          "type": "allOf",
+          "rules": [
+            { "type": "course", "code": "MAST10006" },
+            { "type": "course", "code": "MAST10007" }
+          ]
+        },
+        { "type": "course", "code": "MAST10009" }
+      ]
+    }
   },
   {
     "code": "MAST20005",
@@ -159,7 +175,19 @@
     "level": 2,
     "category": "Science",
     "semesters": ["S1", "S2"],
-    "prerequisites": ["MAST10006", "MAST10007"]
+    "prerequisites": {
+      "type": "anyOf",
+      "rules": [
+        {
+          "type": "allOf",
+          "rules": [
+            { "type": "course", "code": "MAST10006" },
+            { "type": "course", "code": "MAST10007" }
+          ]
+        },
+        { "type": "course", "code": "MAST10009" }
+      ]
+    }
   },
   {
     "code": "COMP30022",
@@ -168,7 +196,14 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S2"],
-    "prerequisites": ["SWEN20003", "INFO20003"]
+    "prerequisites": {
+      "type": "allOf",
+      "rules": [
+        { "type": "course", "code": "SWEN20003" },
+        { "type": "course", "code": "INFO20003" },
+        { "type": "minCredits", "credits": 150 }
+      ]
+    }
   },
   {
     "code": "COMP30023",
@@ -177,7 +212,13 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": ["COMP20007"]
+    "prerequisites": {
+      "type": "anyOf",
+      "rules": [
+        { "type": "course", "code": "COMP20007" },
+        { "type": "course", "code": "COMP20003" }
+      ]
+    }
   },
   {
     "code": "COMP30024",
@@ -186,7 +227,13 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": ["COMP20007"]
+    "prerequisites": {
+      "type": "anyOf",
+      "rules": [
+        { "type": "course", "code": "COMP20007" },
+        { "type": "course", "code": "COMP20003" }
+      ]
+    }
   },
   {
     "code": "COMP30026",
@@ -195,7 +242,21 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S2"],
-    "prerequisites": ["COMP10002"]
+    "prerequisites": {
+      "type": "allOf",
+      "rules": [
+        { "type": "course", "code": "COMP10002" },
+        {
+          "type": "anyOf",
+          "rules": [
+            { "type": "course", "code": "MAST10006" },
+            { "type": "course", "code": "MAST10007" },
+            { "type": "course", "code": "MAST10008" },
+            { "type": "course", "code": "MAST10009" }
+          ]
+        }
+      ]
+    }
   },
   {
     "code": "COMP30027",
@@ -204,7 +265,19 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": ["COMP20008", "MAST20004"]
+    "prerequisites": {
+      "type": "allOf",
+      "rules": [
+        { "type": "course", "code": "COMP20008" },
+        {
+          "type": "anyOf",
+          "rules": [
+            { "type": "course", "code": "MAST20004" },
+            { "type": "course", "code": "MAST20005" }
+          ]
+        }
+      ]
+    }
   },
   {
     "code": "SWEN30006",
