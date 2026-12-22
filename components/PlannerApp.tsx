@@ -9,6 +9,7 @@ import {
   X,
   Pencil,
   Check,
+  Search,
 } from "lucide-react";
 import type {
   AssessmentItem,
@@ -63,6 +64,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     null
   );
   const [viewMode, setViewMode] = useState<"board" | "graph">("board");
+  const [isCatalogOpen, setIsCatalogOpen] = useState<boolean>(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
   const [replacingItemKey, setReplacingItemKey] = useState<string | null>(null);
   const [editingAssessmentsKey, setEditingAssessmentsKey] = useState<
@@ -280,6 +282,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   // Active plan course actions
+  const handleOpenCatalogForSemester = (semesterId: string) => {
+    setSelectedSemesterId(semesterId);
+    setIsCatalogOpen(true);
+  };
+
   const handleToggleOptionalSemester = (semesterId: string) => {
     updateActivePlan((prev) => {
       const exists = prev.enabledOptionalSemesters.includes(semesterId);
@@ -705,37 +712,48 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           )}
         </div>
 
-        {/* View Mode Switcher: Semester Board vs Dependency Graph */}
-        <div className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1">
+        {/* Right Controls: Subject Search Drawer Trigger + View Mode Switcher */}
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setViewMode("board")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
-              viewMode === "board"
-                ? "bg-white text-[#094183] shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            onClick={() => setIsCatalogOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#094183] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#073266]"
           >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            {t.semesterBoard}
+            <Search className="h-3.5 w-3.5" />
+            {t.subjectSearch}
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("graph")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
-              viewMode === "graph"
-                ? "bg-white text-[#094183] shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <GitBranch className="h-3.5 w-3.5" />
-            {t.dagGraph}
-          </button>
+
+          <div className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("board")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
+                viewMode === "board"
+                  ? "bg-white text-[#094183] shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              {t.semesterBoard}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("graph")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
+                viewMode === "graph"
+                  ? "bg-white text-[#094183] shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              {t.dagGraph}
+            </button>
+          </div>
         </div>
       </div>
 
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:flex-row lg:items-start">
-        <div className="flex-1 min-w-0">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 sm:px-6">
+        <div className="min-w-0 flex-1">
           {viewMode === "board" ? (
             <SemesterBoard
               locale={locale}
@@ -746,6 +764,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               courseMap={courseMap}
               selectedSemesterId={selectedSemesterId}
               onSelectSemester={setSelectedSemesterId}
+              onOpenCatalogForSemester={handleOpenCatalogForSemester}
               selectedCourseCode={selectedCourseCode}
               dependencyChain={dependencyChain}
               onToggleSelectCourse={handleToggleSelectCourse}
@@ -790,20 +809,22 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             />
           )}
         </div>
-
-        <CourseCatalog
-          locale={locale}
-          catalog={fullCatalog}
-          plannedCodes={plannedCodes}
-          plannedCounts={plannedCounts}
-          visibleSemesters={visibleSemesters}
-          selectedSemesterId={selectedSemesterId}
-          onSelectSemester={setSelectedSemesterId}
-          onAddCourse={handleAddCourse}
-          onOpenCustomCourseModal={() => setIsCustomModalOpen(true)}
-          onDeleteCustomCourse={handleDeleteCustomCourse}
-        />
       </main>
+
+      <CourseCatalog
+        isOpen={isCatalogOpen}
+        onClose={() => setIsCatalogOpen(false)}
+        locale={locale}
+        catalog={fullCatalog}
+        plannedCodes={plannedCodes}
+        plannedCounts={plannedCounts}
+        visibleSemesters={visibleSemesters}
+        selectedSemesterId={selectedSemesterId}
+        onSelectSemester={setSelectedSemesterId}
+        onAddCourse={handleAddCourse}
+        onOpenCustomCourseModal={() => setIsCustomModalOpen(true)}
+        onDeleteCustomCourse={handleDeleteCustomCourse}
+      />
 
       {isCustomModalOpen && (
         <CustomCourseModal

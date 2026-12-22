@@ -51,6 +51,10 @@ export const UI_TEXT = {
     newPlan: "New Plan",
     semesterBoard: "Semester Board",
     dagGraph: "DAG Graph",
+    subjectSearch: "Subject Search",
+    addSubjectSlot: "Add Subject",
+    doneBtn: "Done",
+    yearPrefix: "Year",
     footerDisclaimer:
       "Course offerings and prerequisites are for planning reference only — always verify against the official UniMelb Handbook.",
     // SemesterBoard
@@ -200,6 +204,10 @@ export const UI_TEXT = {
     newPlan: "新建方案",
     semesterBoard: "学期看板",
     dagGraph: "依赖图谱",
+    subjectSearch: "打开选课库",
+    addSubjectSlot: "添加课程",
+    doneBtn: "完成",
+    yearPrefix: "第",
     footerDisclaimer:
       "内置开课学期、前置课与评分模板仅供规划参考，正式选课请以墨尔本大学官方 Handbook 为准。",
     // SemesterBoard
