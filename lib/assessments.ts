@@ -884,6 +884,132 @@ export function calculateAssessmentSummary(
   };
 }
 
+export interface FinalMarkReverseResult {
+  /** "final-exam" when all non-exam components are graded; "remaining" when other items are also ungraded. */
+  mode: "final-exam" | "remaining";
+  targetItemId?: string;
+  targetItemName?: string;
+  weight: number;
+  maxScore: number;
+  /** Implied percentage (may be < 0 or > 100 if targetTotal is mathematically out of range). */
+  impliedPercent: number;
+  /** Implied raw mark scaled to maxScore (e.g., 48 / 60). */
+  impliedRawMark: number;
+  isReachable: boolean;
+  hurdleThreshold: number | null;
+  wouldFailHurdle: boolean;
+}
+
+/**
+ * Finds the primary Final Exam assessment item in a course's breakdown, if one exists.
+ */
+export function findFinalExamItem(
+  items: AssessmentItem[]
+): AssessmentItem | null {
+  return (
+    items.find((i) => i.isFinalExam) ??
+    items.find((i) =>
+      /final\s+exam|end[- ]of[- ]semester\s+exam|written\s+exam|\bexamination\b|\bexam\b/i.test(
+        i.name
+      )
+    ) ??
+    null
+  );
+}
+
+/**
+ * Reverse-calculates the implied Final Exam score (or remaining ungraded average)
+ * from a known or target Final Subject Mark (0-100).
+ * Matches UniMelb results release where students receive only their final subject mark
+ * and want to back-calculate their unreleased Final Exam score.
+ */
+export function solveFinalExamFromTotal(
+  items: AssessmentItem[],
+  finalSubjectMark: number
+): FinalMarkReverseResult | null {
+  if (!Number.isFinite(finalSubjectMark) || finalSubjectMark < 0 || finalSubjectMark > 100) {
+    return null;
+  }
+
+  const finalExam = findFinalExamItem(items);
+
+  if (finalExam && finalExam.weight > 0) {
+    let otherEarned = 0;
+    let otherUngradedWeight = 0;
+
+    for (const item of items) {
+      if (item.id === finalExam.id) continue;
+      const resolved =
+        item.score !== null && typeof item.score === "number"
+          ? item.score
+          : computeAssessmentPercent(item.rawScore, item.maxScore);
+      if (resolved !== null && !Number.isNaN(resolved)) {
+        otherEarned += (resolved * item.weight) / 100;
+      } else {
+        otherUngradedWeight += item.weight;
+      }
+    }
+
+    if (otherUngradedWeight < 0.01) {
+      const impliedPercent = round1(
+        ((finalSubjectMark - otherEarned) / finalExam.weight) * 100
+      );
+      const maxScore =
+        finalExam.maxScore && finalExam.maxScore > 0 ? finalExam.maxScore : 100;
+      const impliedRawMark = round1((impliedPercent / 100) * maxScore);
+      const hurdleThreshold = finalExam.isHurdle
+        ? (finalExam.hurdleThreshold ?? 50)
+        : null;
+      const isReachable = impliedPercent >= -0.05 && impliedPercent <= 100.05;
+      const clampedPct = Math.max(0, Math.min(100, impliedPercent));
+      const wouldFailHurdle =
+        hurdleThreshold !== null && impliedPercent < hurdleThreshold;
+
+      return {
+        mode: "final-exam",
+        targetItemId: finalExam.id,
+        targetItemName: finalExam.name,
+        weight: finalExam.weight,
+        maxScore,
+        impliedPercent: isReachable ? round1(clampedPct) : impliedPercent,
+        impliedRawMark: isReachable
+          ? round1((clampedPct / 100) * maxScore)
+          : impliedRawMark,
+        isReachable,
+        hurdleThreshold,
+        wouldFailHurdle,
+      };
+    }
+  }
+
+  // Fallback: solve across all remaining ungraded weight
+  const summary = calculateAssessmentSummary(items);
+  if (summary.remainingWeight < 0.01) {
+    return null;
+  }
+
+  const impliedPercent = round1(
+    ((finalSubjectMark - summary.earnedPoints) / summary.remainingWeight) * 100
+  );
+  const isReachable = impliedPercent >= -0.05 && impliedPercent <= 100.05;
+  const clampedPct = Math.max(0, Math.min(100, impliedPercent));
+  const highestHurdle =
+    summary.ungradedHurdles.length > 0
+      ? Math.max(...summary.ungradedHurdles.map((h) => h.hurdleThreshold ?? 50))
+      : null;
+
+  return {
+    mode: "remaining",
+    weight: summary.remainingWeight,
+    maxScore: 100,
+    impliedPercent: isReachable ? round1(clampedPct) : impliedPercent,
+    impliedRawMark: isReachable ? round1(clampedPct) : impliedPercent,
+    isReachable,
+    hurdleThreshold: highestHurdle,
+    wouldFailHurdle: highestHurdle !== null && impliedPercent < highestHurdle,
+  };
+}
+
 /**
  * Lightweight parser for UniMelb Handbook Assessment text pasted by the user.
  * Supports common formats like:

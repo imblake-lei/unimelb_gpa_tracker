@@ -984,6 +984,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               course={course}
               semesterLabel={semLabel}
               initialAssessments={item.assessments}
+              initialCourseScore={item.score}
               onSave={(assessments, syncedScore) =>
                 handleSaveAssessments(
                   editingAssessmentsKey,

@@ -8,6 +8,7 @@ import {
   getCourseAssessmentMeta,
   getDefaultAssessmentsForCourse,
   parseHandbookAssessmentText,
+  solveFinalExamFromTotal,
 } from "./assessments";
 import type { AssessmentItem, Course } from "./types";
 
@@ -158,6 +159,42 @@ describe("calculateAssessmentSummary", () => {
     expect(summary.completedWeight).toBe(10);
     expect(summary.earnedPoints).toBe(9.5);
     expect(summary.currentAverage).toBe(95);
+  });
+
+  it("reverse-calculates implied Final Exam score from a known or target Final Subject Mark", () => {
+    // Coursework: 33 locked-in pts out of 40% weight; Final Exam: 60% weight (max 120 marks, 50% hurdle)
+    const items: AssessmentItem[] = [
+      { id: "cw1", name: "Assignments", weight: 40, score: 82.5 }, // 33.0 pts
+      {
+        id: "exam",
+        name: "Final Exam",
+        weight: 60,
+        score: null,
+        maxScore: 120,
+        isHurdle: true,
+        hurdleThreshold: 50,
+        isFinalExam: true,
+      },
+    ];
+
+    // Official result came out as 81 -> (81 - 33) / 60 * 100 = 80.0% (96 / 120)
+    const res81 = solveFinalExamFromTotal(items, 81);
+    expect(res81).not.toBeNull();
+    expect(res81?.mode).toBe("final-exam");
+    expect(res81?.impliedPercent).toBe(80);
+    expect(res81?.impliedRawMark).toBe(96);
+    expect(res81?.isReachable).toBe(true);
+    expect(res81?.wouldFailHurdle).toBe(false);
+
+    // Final mark of 60 -> (60 - 33) / 60 * 100 = 45.0% -> flags hurdle warning (< 50%)
+    const res60 = solveFinalExamFromTotal(items, 60);
+    expect(res60?.impliedPercent).toBe(45);
+    expect(res60?.wouldFailHurdle).toBe(true);
+
+    // Impossible mark (95 -> needs 103.3%)
+    const res95 = solveFinalExamFromTotal(items, 95);
+    expect(res95?.isReachable).toBe(false);
+    expect(res95?.impliedPercent).toBeGreaterThan(100);
   });
 });
 
