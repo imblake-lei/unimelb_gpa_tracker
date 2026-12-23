@@ -125,7 +125,15 @@ describe("calculateAssessmentSummary", () => {
     expect(comp20007.some((i) => i.isHurdle)).toBe(true);
 
     const mast10006 = getDefaultAssessmentsForCourse("MAST10006");
-    expect(mast10006.find((i) => i.isFinalExam)?.weight).toBe(80);
+    expect(mast10006.find((i) => i.isFinalExam)?.weight).toBe(60);
+
+    const comp10002 = getDefaultAssessmentsForCourse("COMP10002");
+    expect(comp10002).toHaveLength(6);
+    expect(calculateAssessmentSummary(comp10002).isWeightValid).toBe(true);
+
+    const swen20003 = getDefaultAssessmentsForCourse("SWEN20003");
+    expect(swen20003).toHaveLength(7);
+    expect(calculateAssessmentSummary(swen20003).isWeightValid).toBe(true);
 
     // Every built-in course in data/courses.json has a verified 100%-weight default template & meta
     const builtInCourses = coursesData as Course[];

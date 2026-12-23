@@ -427,7 +427,7 @@ export function AssessmentModal({
                           type="number"
                           min={0}
                           max={100}
-                          step={1}
+                          step="any"
                           value={item.weight}
                           onChange={(e) => {
                             const val = Number(e.target.value);
