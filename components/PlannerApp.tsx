@@ -98,7 +98,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   useEffect(() => {
     const saved = loadWorkspaceFromStorage();
     if (saved) {
-      const migrationKey = "unimelb-bsc-default-actual-migrated-v1";
+      const migrationKey = "unimelb-bsc-default-actual-migrated-v2";
       let hydrated = saved;
       try {
         if (!window.localStorage.getItem(migrationKey)) {
@@ -116,6 +116,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               },
             })),
           };
+          saveWorkspaceToStorage(hydrated);
           window.localStorage.setItem(migrationKey, "1");
         }
       } catch {
