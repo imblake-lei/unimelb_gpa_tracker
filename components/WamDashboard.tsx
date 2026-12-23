@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import {
   GraduationCap,
   TrendingUp,
+  TrendingDown,
   BookOpen,
   AlertCircle,
   AlertTriangle,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
 import { calculateTargetWamRequired, getUnimelbGrade } from "@/lib/wam";
+import type { WamForecastResult } from "@/lib/wamForecast";
 import type { ValidationResult } from "@/lib/validator";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
 
@@ -25,6 +27,8 @@ interface WamDashboardProps {
   locale: Locale;
   onToggleLocale: () => void;
   summary: WamSummary;
+  forecast: WamForecastResult;
+  onOpenForecastModal: () => void;
   validation: ValidationResult;
   hasPlannedCourses: boolean;
   onLoadDemoPlan: () => void;
@@ -64,6 +68,8 @@ export function WamDashboard({
   locale,
   onToggleLocale,
   summary,
+  forecast,
+  onOpenForecastModal,
   validation,
   hasPlannedCourses,
   onLoadDemoPlan,
@@ -78,13 +84,13 @@ export function WamDashboard({
   const [targetWamInput, setTargetWamInput] = useState<string>("80");
   const {
     actualWam,
-    projectedWam,
     actualGradedCredits,
     projectedGradedCredits,
     credits,
   } = summary;
+  const displayedProjectedWam = forecast.projectedWam ?? summary.projectedWam;
   const actualGrade = getUnimelbGrade(actualWam);
-  const projectedGrade = getUnimelbGrade(projectedWam);
+  const projectedGrade = getUnimelbGrade(displayedProjectedWam);
   const progressPct = Math.min(100, (credits.total / TARGET_TOTAL_CREDITS) * 100);
 
   const parsedTargetWam = Number(targetWamInput);
@@ -225,30 +231,87 @@ export function WamDashboard({
             </div>
           </div>
 
-          {/* Projected WAM */}
-          <div className="flex flex-col justify-between rounded-xl border border-[#094183]/20 bg-gradient-to-br from-[#094183]/[0.05] via-white to-sky-50/40 px-4 py-3 shadow-[0_1px_2px_rgba(9,65,131,0.05)]">
-            <div className="flex items-center justify-between">
+          {/* Projected WAM (Smart Forecast Model + Clickable Breakdown) */}
+          <div
+            role={forecast.actualWam !== null ? "button" : undefined}
+            tabIndex={forecast.actualWam !== null ? 0 : undefined}
+            onClick={() => {
+              if (forecast.actualWam !== null) onOpenForecastModal();
+            }}
+            onKeyDown={(e) => {
+              if (
+                forecast.actualWam !== null &&
+                (e.key === "Enter" || e.key === " ")
+              ) {
+                e.preventDefault();
+                onOpenForecastModal();
+              }
+            }}
+            className={`flex flex-col justify-between rounded-xl border border-[#094183]/20 bg-gradient-to-br from-[#094183]/[0.05] via-white to-sky-50/40 px-4 py-3 shadow-[0_1px_2px_rgba(9,65,131,0.05)] transition-all ${
+              forecast.actualWam !== null
+                ? "cursor-pointer hover:border-[#094183]/45 hover:shadow-sm"
+                : ""
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-[#094183]">
                 <TrendingUp className="h-3.5 w-3.5" />
                 {t.projectedWam}
               </span>
-              {projectedGrade && (
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getGradeBadgeStyle(
-                    projectedGrade
-                  )}`}
-                >
-                  {projectedGrade}
+              <div className="flex items-center gap-1">
+                {forecast.hasModelPredictions &&
+                  forecast.deltaFromActual !== null &&
+                  Math.abs(forecast.deltaFromActual) >= 0.05 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        forecast.deltaFromActual > 0
+                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                          : "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                      }`}
+                    >
+                      {forecast.deltaFromActual > 0 ? (
+                        <TrendingUp className="h-2.5 w-2.5" />
+                      ) : (
+                        <TrendingDown className="h-2.5 w-2.5" />
+                      )}
+                      {forecast.deltaFromActual > 0 ? "+" : ""}
+                      {forecast.deltaFromActual.toFixed(1)}
+                    </span>
+                  )}
+                {projectedGrade && (
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getGradeBadgeStyle(
+                      projectedGrade
+                    )}`}
+                  >
+                    {projectedGrade}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-bold tracking-tight tabular-nums text-[#094183]">
+                  {formatWam(displayedProjectedWam)}
+                </span>
+                {forecast.hasModelPredictions &&
+                forecast.rangeLow !== null &&
+                forecast.rangeHigh !== null ? (
+                  <span className="text-[11px] tabular-nums text-slate-500">
+                    {t.forecastRangePrefix} {forecast.rangeLow.toFixed(1)}–
+                    {forecast.rangeHigh.toFixed(1)}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-slate-500">
+                    {projectedGradedCredits} {t.ptsTotal}
+                  </span>
+                )}
+              </div>
+              {forecast.actualWam !== null && (
+                <span className="shrink-0 text-[10px] font-semibold text-[#094183]/80 underline decoration-[#094183]/30 underline-offset-2">
+                  {t.forecastDetailsBtn}
                 </span>
               )}
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-[#094183]">
-                {formatWam(projectedWam)}
-              </span>
-              <span className="text-[11px] text-slate-500">
-                {projectedGradedCredits} {t.ptsTotal}
-              </span>
             </div>
           </div>
 

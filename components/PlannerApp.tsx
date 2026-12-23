@@ -27,6 +27,10 @@ import {
 import { getVisibleSemesters } from "@/lib/semesters";
 import { calculateWamSummary } from "@/lib/wam";
 import {
+  calculateWamForecast,
+  type ForecastScenario,
+} from "@/lib/wamForecast";
+import {
   VALIDATION_RULES,
   getCourseDependencyChain,
   validateDegreePlan,
@@ -52,6 +56,7 @@ import { CourseCatalog } from "./CourseCatalog";
 import { CustomCourseModal } from "./CustomCourseModal";
 import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
 import { AssessmentModal } from "./AssessmentModal";
+import { WamForecastModal } from "./WamForecastModal";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -74,6 +79,10 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [editingAssessmentsKey, setEditingAssessmentsKey] = useState<
     string | null
   >(null);
+  const [forecastScenario, setForecastScenario] =
+    useState<ForecastScenario>("balanced");
+  const [isForecastModalOpen, setIsForecastModalOpen] =
+    useState<boolean>(false);
   const [renamingPlanId, setRenamingPlanId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState<string>("");
   const [statusNotice, setStatusNotice] = useState<{
@@ -184,6 +193,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     [plannedCourses, fullCatalog]
   );
 
+  const wamForecast = useMemo(
+    () => calculateWamForecast(plannedCourses, fullCatalog, forecastScenario),
+    [plannedCourses, fullCatalog, forecastScenario]
+  );
+
   const validation = useMemo(
     () =>
       validateDegreePlan(plannedCourses, fullCatalog, {
@@ -212,16 +226,21 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           ...entry.plan.customCourses,
         ];
         const summary = calculateWamSummary(entry.plan.plannedCourses, cat);
+        const tabForecast = calculateWamForecast(
+          entry.plan.plannedCourses,
+          cat,
+          forecastScenario
+        );
         return [
           entry.id,
           {
             credits: summary.credits.total,
-            projectedWam: summary.projectedWam,
+            projectedWam: tabForecast.projectedWam ?? summary.projectedWam,
           },
         ];
       })
     );
-  }, [workspace.plans, initialCatalog]);
+  }, [workspace.plans, initialCatalog, forecastScenario]);
 
   // Multi-plan actions
   const handleSelectPlan = (planId: string) => {
@@ -566,6 +585,30 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     }));
   };
 
+  const handleApplyForecastToBoard = () => {
+    const predictedByKey = new Map<string, number>();
+    for (const entry of wamForecast.courseForecasts) {
+      if (entry.source === "model-predicted") {
+        predictedByKey.set(entry.itemKey, Math.round(entry.score));
+      }
+    }
+    if (predictedByKey.size === 0) return;
+
+    updateActivePlan((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) => {
+        const key = getPlannedItemKey(p);
+        const predicted = predictedByKey.get(key);
+        if (predicted === undefined || p.score !== null) return p;
+        return {
+          ...p,
+          score: predicted,
+          gradeStatus: "expected",
+        };
+      }),
+    }));
+  };
+
   const handleLoadDemoPlan = () => {
     if (
       plannedCourses.length > 0 &&
@@ -690,6 +733,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         locale={locale}
         onToggleLocale={handleToggleLocale}
         summary={wamSummary}
+        forecast={wamForecast}
+        onOpenForecastModal={() => setIsForecastModalOpen(true)}
         validation={validation}
         hasPlannedCourses={plannedCourses.length > 0}
         onLoadDemoPlan={handleLoadDemoPlan}
@@ -996,6 +1041,17 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             />
           );
         })()}
+
+      {isForecastModalOpen && (
+        <WamForecastModal
+          locale={locale}
+          forecast={wamForecast}
+          scenario={forecastScenario}
+          onChangeScenario={setForecastScenario}
+          onApplyPredictionsToBoard={handleApplyForecastToBoard}
+          onClose={() => setIsForecastModalOpen(false)}
+        />
+      )}
 
       <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
         {t.footerDisclaimer}
