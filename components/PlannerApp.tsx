@@ -99,12 +99,30 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     const saved = loadWorkspaceFromStorage();
     if (saved) {
       const migrationKey = "unimelb-bsc-default-actual-migrated-v2";
+      const assessmentAuditMigrationKey =
+        "unimelb-bsc-assessments-audit-v2-migrated";
+      const updatedAssessmentCodes = new Set([
+        "COMP10002",
+        "MAST10007",
+        "SCIE10005",
+        "SWEN20003",
+        "COMP30023",
+        "COMP30018",
+        "ECON10003",
+        "FNCE10002",
+        "FLTV10010",
+        "CCDP10003",
+        "MUSI20225",
+        "MUSI20164",
+      ]);
       let hydrated = saved;
+      let shouldMarkActualMigrated = false;
+      let shouldMarkAuditMigrated = false;
       try {
         if (!window.localStorage.getItem(migrationKey)) {
           hydrated = {
-            ...saved,
-            plans: saved.plans.map((entry) => ({
+            ...hydrated,
+            plans: hydrated.plans.map((entry) => ({
               ...entry,
               plan: {
                 ...entry.plan,
@@ -116,8 +134,47 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               },
             })),
           };
+          shouldMarkActualMigrated = true;
+        }
+        // Clear stale unscored saved assessment arrays on subjects updated by the strict Handbook audit
+        if (!window.localStorage.getItem(assessmentAuditMigrationKey)) {
+          hydrated = {
+            ...hydrated,
+            plans: hydrated.plans.map((entry) => ({
+              ...entry,
+              plan: {
+                ...entry.plan,
+                plannedCourses: entry.plan.plannedCourses.map((course) => {
+                  if (
+                    !updatedAssessmentCodes.has(course.courseCode) ||
+                    !course.assessments ||
+                    course.assessments.length === 0
+                  ) {
+                    return course;
+                  }
+                  const hasAnyEnteredScore = course.assessments.some(
+                    (a) =>
+                      a.score !== null ||
+                      (a.rawScore !== undefined && a.rawScore !== null)
+                  );
+                  if (hasAnyEnteredScore) return course;
+                  const nextCourse = { ...course };
+                  delete nextCourse.assessments;
+                  return nextCourse;
+                }),
+              },
+            })),
+          };
+          shouldMarkAuditMigrated = true;
+        }
+        if (shouldMarkActualMigrated || shouldMarkAuditMigrated) {
           saveWorkspaceToStorage(hydrated);
-          window.localStorage.setItem(migrationKey, "1");
+          if (shouldMarkActualMigrated) {
+            window.localStorage.setItem(migrationKey, "1");
+          }
+          if (shouldMarkAuditMigrated) {
+            window.localStorage.setItem(assessmentAuditMigrationKey, "1");
+          }
         }
       } catch {
         // Ignore storage errors

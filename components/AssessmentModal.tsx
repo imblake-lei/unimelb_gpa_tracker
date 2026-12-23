@@ -392,8 +392,26 @@ export function AssessmentModal({
                   <span className="font-semibold text-[#094183]">
                     {t.handbookRuleLabel}
                   </span>
-                  <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200/80">
-                    {courseMeta.handbookYear}
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                      courseMeta.handbookYear === "2027"
+                        ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+                        : courseMeta.handbookYear === "Archived" ||
+                            courseMeta.handbookYear === "Note"
+                          ? "bg-slate-100 text-slate-600 ring-slate-200/80"
+                          : "bg-amber-50 text-amber-800 ring-amber-200/80"
+                    }`}
+                  >
+                    {courseMeta.handbookYear === "2027"
+                      ? locale === "zh"
+                        ? "2027 官网已核对"
+                        : "2027 Verified"
+                      : courseMeta.handbookYear === "2026" ||
+                          courseMeta.handbookYear === "2025"
+                        ? locale === "zh"
+                          ? `${courseMeta.handbookYear} 已核对`
+                          : `${courseMeta.handbookYear} Verified`
+                        : courseMeta.handbookYear}
                   </span>
                   {courseMeta.isPassFail && (
                     <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
