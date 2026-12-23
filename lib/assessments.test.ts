@@ -3,6 +3,7 @@ import coursesData from "../data/courses.json";
 import {
   DEFAULT_COURSE_ASSESSMENTS,
   calculateAssessmentSummary,
+  computeAssessmentPercent,
   createAssessmentsFromPreset,
   getCourseAssessmentMeta,
   getDefaultAssessmentsForCourse,
@@ -134,6 +135,21 @@ describe("calculateAssessmentSummary", () => {
       const items = getDefaultAssessmentsForCourse(course.code);
       expect(calculateAssessmentSummary(items).isWeightValid).toBe(true);
     }
+  });
+
+  it("converts raw marks / full marks (e.g. 19 / 20) into percentage and weighted points", () => {
+    expect(computeAssessmentPercent(19, 20)).toBe(95);
+    expect(computeAssessmentPercent(14, 15)).toBe(93.33);
+    expect(computeAssessmentPercent(null, 20)).toBeNull();
+
+    const items: AssessmentItem[] = [
+      { id: "t1", name: "Mid-Semester Test", weight: 10, score: null, rawScore: 19, maxScore: 20 },
+      { id: "ex", name: "Final Exam", weight: 90, score: null },
+    ];
+    const summary = calculateAssessmentSummary(items);
+    expect(summary.completedWeight).toBe(10);
+    expect(summary.earnedPoints).toBe(9.5);
+    expect(summary.currentAverage).toBe(95);
   });
 });
 

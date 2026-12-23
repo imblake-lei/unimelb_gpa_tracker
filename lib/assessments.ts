@@ -684,6 +684,29 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
+/**
+ * Converts an earned raw mark and full mark (e.g., 19 / 20) into a 0-100 percentage.
+ */
+export function computeAssessmentPercent(
+  rawScore: number | null | undefined,
+  maxScore: number | undefined = 100
+): number | null {
+  if (
+    rawScore === null ||
+    rawScore === undefined ||
+    !Number.isFinite(rawScore) ||
+    rawScore < 0
+  ) {
+    return null;
+  }
+  const effectiveMax =
+    typeof maxScore === "number" && Number.isFinite(maxScore) && maxScore > 0
+      ? maxScore
+      : 100;
+  const pct = (rawScore / effectiveMax) * 100;
+  return Math.round(Math.min(100, Math.max(0, pct)) * 100) / 100;
+}
+
 const TARGET_BENCHMARKS = [
   { label: "Pass (P)", targetTotal: 50 },
   { label: "H2A", targetTotal: 75 },
@@ -709,15 +732,19 @@ export function calculateAssessmentSummary(
 
   for (const item of items) {
     const threshold = item.hurdleThreshold ?? 50;
+    const resolvedScore =
+      item.score !== null && typeof item.score === "number"
+        ? item.score
+        : computeAssessmentPercent(item.rawScore, item.maxScore);
     const hasScore =
-      item.score !== null &&
-      typeof item.score === "number" &&
-      !Number.isNaN(item.score) &&
-      item.score >= 0 &&
-      item.score <= 100;
+      resolvedScore !== null &&
+      typeof resolvedScore === "number" &&
+      !Number.isNaN(resolvedScore) &&
+      resolvedScore >= 0 &&
+      resolvedScore <= 100;
 
     if (hasScore) {
-      const score = item.score as number;
+      const score = resolvedScore as number;
       completedWeight += item.weight;
       earnedPoints += (score * item.weight) / 100;
       if (item.isHurdle && score < threshold) {

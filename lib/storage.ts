@@ -29,6 +29,17 @@ function isValidAssessmentItem(item: unknown): item is AssessmentItem {
       !Number.isNaN(obj.score) &&
       obj.score >= 0 &&
       obj.score <= 100);
+  const validRawScore =
+    obj.rawScore === undefined ||
+    obj.rawScore === null ||
+    (typeof obj.rawScore === "number" &&
+      !Number.isNaN(obj.rawScore) &&
+      obj.rawScore >= 0);
+  const validMaxScore =
+    obj.maxScore === undefined ||
+    (typeof obj.maxScore === "number" &&
+      !Number.isNaN(obj.maxScore) &&
+      obj.maxScore > 0);
   const validThreshold =
     obj.hurdleThreshold === undefined ||
     (typeof obj.hurdleThreshold === "number" &&
@@ -45,6 +56,8 @@ function isValidAssessmentItem(item: unknown): item is AssessmentItem {
     obj.weight >= 0 &&
     obj.weight <= 100 &&
     validScore &&
+    validRawScore &&
+    validMaxScore &&
     validThreshold
   );
 }

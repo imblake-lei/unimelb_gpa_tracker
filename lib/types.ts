@@ -55,6 +55,8 @@ export interface AssessmentItem {
   name: string;
   weight: number; // percentage (e.g., 50 for 50%)
   score: number | null; // 0-100 percentage, or null if not graded yet
+  rawScore?: number | null; // actual marks earned (e.g., 19 out of 20)
+  maxScore?: number; // full marks for this assessment (default 100)
   isHurdle?: boolean;
   hurdleThreshold?: number; // default 50%
   isFinalExam?: boolean;
