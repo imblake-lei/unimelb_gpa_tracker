@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Plus, Check, Trash2, X } from "lucide-react";
+import { Search, Plus, Check, Trash2, X, AlertCircle } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
+import { VALIDATION_RULES } from "@/lib/validator";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
 import type {
   Course,
@@ -18,6 +19,7 @@ interface CourseCatalogProps {
   catalog: Course[];
   plannedCodes: Set<string>;
   plannedCounts: Map<string, number>;
+  totalCredits: number;
   visibleSemesters: SemesterSlot[];
   selectedSemesterId: string;
   onSelectSemester: (semesterId: string) => void;
@@ -34,6 +36,7 @@ export function CourseCatalog({
   catalog,
   plannedCodes,
   plannedCounts,
+  totalCredits,
   visibleSemesters,
   selectedSemesterId,
   onSelectSemester,
@@ -101,6 +104,10 @@ export function CourseCatalog({
     });
   }, [catalog, query, categoryFilter, levelFilter]);
 
+  const maxCredits = VALIDATION_RULES.TOTAL_MAX_CREDITS;
+  const remainingCredits = Math.max(0, maxCredits - totalCredits);
+  const isAtCreditCap = totalCredits >= maxCredits;
+
   if (!isOpen) return null;
 
   return (
@@ -121,6 +128,17 @@ export function CourseCatalog({
               </h2>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500">
                 {filteredCourses.length}/{catalog.length}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  totalCredits > maxCredits
+                    ? "bg-rose-100 text-rose-700"
+                    : isAtCreditCap
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-[#094183]/10 text-[#094183]"
+                }`}
+              >
+                {totalCredits}/{maxCredits} {t.ptsUnit}
               </span>
             </div>
 
@@ -162,6 +180,13 @@ export function CourseCatalog({
               ))}
             </select>
           </div>
+
+          {isAtCreditCap && (
+            <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] font-medium text-amber-900">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>{t.creditCapReachedBanner}</span>
+            </div>
+          )}
 
           {/* Search */}
           <div className="relative mt-3">
@@ -340,20 +365,36 @@ export function CourseCatalog({
                           {t.undoRemoveBtn}
                         </button>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onAddCourse(course.code, selectedSemesterId)
-                        }
-                        className="flex shrink-0 items-center gap-1 rounded-lg bg-[#094183] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#073266]"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        {isPlaceholder && addedCount > 0
-                          ? `${t.addBtn} (${addedCount})`
-                          : t.addBtn}
-                      </button>
-                    )}
+                    ) : (() => {
+                      const wouldExceedCap =
+                        totalCredits + course.credits > maxCredits;
+                      return (
+                        <button
+                          type="button"
+                          disabled={wouldExceedCap}
+                          onClick={() =>
+                            onAddCourse(course.code, selectedSemesterId)
+                          }
+                          title={
+                            wouldExceedCap
+                              ? t.creditCapExceedNotice
+                              : undefined
+                          }
+                          className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                            wouldExceedCap
+                              ? "cursor-not-allowed bg-slate-100 text-slate-400"
+                              : "bg-[#094183] text-white hover:bg-[#073266]"
+                          }`}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          {wouldExceedCap && remainingCredits > 0
+                            ? t.creditCapExceedsBtn
+                            : isPlaceholder && addedCount > 0
+                              ? `${t.addBtn} (${addedCount})`
+                              : t.addBtn}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               );

@@ -708,4 +708,27 @@ describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisi
       fullRes.degreeIssues.some((i) => i.ruleId === "CS_MAJOR_CORE_UNMET")
     ).toBe(false);
   });
+
+  it("flags total degree credits exceeding 300 as TOTAL_CREDITS_MAX_EXCEEDED error", () => {
+    const fullCatalog = [...catalog, ...PLACEHOLDER_COURSES];
+    // 25 courses = 312.5 credits > 300 UniMelb BSc maximum
+    const over300Plan: PlannedCourse[] = Array.from({ length: 25 }, (_, i) => ({
+      id: `SCIENCE-L2#${i + 1}`,
+      courseCode: "SCIENCE-L2",
+      semesterId: i < 20 ? `Y${Math.floor(i / 8) + 1}-S${((Math.floor(i / 4)) % 2) + 1}` : "Y3-S2",
+      score: null,
+      gradeStatus: "expected",
+    }));
+
+    const result = validateDegreePlan(over300Plan, fullCatalog, {
+      allowOverload: true,
+    });
+    expect(result.isValid).toBe(false);
+    expect(
+      result.degreeIssues.some(
+        (i) =>
+          i.ruleId === "TOTAL_CREDITS_MAX_EXCEEDED" && i.severity === "error"
+      )
+    ).toBe(true);
+  });
 });

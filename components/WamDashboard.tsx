@@ -259,7 +259,15 @@ export function WamDashboard({
                 <BookOpen className="h-3.5 w-3.5 text-slate-400" />
                 {t.totalCredits}
               </span>
-              <span className="text-xs font-bold tabular-nums text-slate-800">
+              <span
+                className={`text-xs font-bold tabular-nums ${
+                  credits.total > TARGET_TOTAL_CREDITS
+                    ? "text-rose-600"
+                    : credits.total === TARGET_TOTAL_CREDITS
+                      ? "text-emerald-700"
+                      : "text-slate-800"
+                }`}
+              >
                 {credits.total}{" "}
                 <span className="font-normal text-slate-400">
                   / {TARGET_TOTAL_CREDITS}
@@ -268,7 +276,13 @@ export function WamDashboard({
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#094183] to-[#2563eb] transition-all duration-300"
+                className={`h-full rounded-full transition-all duration-300 ${
+                  credits.total > TARGET_TOTAL_CREDITS
+                    ? "bg-rose-500"
+                    : credits.total === TARGET_TOTAL_CREDITS
+                      ? "bg-gradient-to-r from-emerald-500 to-emerald-600"
+                      : "bg-gradient-to-r from-[#094183] to-[#2563eb]"
+                }`}
                 style={{ width: `${progressPct}%` }}
               />
             </div>

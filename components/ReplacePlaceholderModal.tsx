@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search, X, ArrowRightLeft } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
+import { VALIDATION_RULES } from "@/lib/validator";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
 import type { Course } from "@/lib/types";
 
@@ -12,6 +13,7 @@ interface ReplacePlaceholderModalProps {
   semesterLabel: string;
   catalog: Course[];
   plannedCodes: Set<string>;
+  totalCredits: number;
   onReplace: (newCourseCode: string) => void;
   onClose: () => void;
 }
@@ -22,6 +24,7 @@ export function ReplacePlaceholderModal({
   semesterLabel,
   catalog,
   plannedCodes,
+  totalCredits,
   onReplace,
   onClose,
 }: ReplacePlaceholderModalProps) {
@@ -167,12 +170,21 @@ export function ReplacePlaceholderModal({
           ) : (
             candidates.map((course) => {
               const prereqText = formatPrerequisiteRule(course.prerequisites);
+              const wouldExceedCap =
+                totalCredits - placeholderCourse.credits + course.credits >
+                VALIDATION_RULES.TOTAL_MAX_CREDITS;
               return (
                 <button
                   key={course.code}
                   type="button"
+                  disabled={wouldExceedCap}
                   onClick={() => onReplace(course.code)}
-                  className="flex w-full items-start justify-between gap-3 rounded-lg p-2.5 text-left transition-colors hover:bg-slate-50"
+                  title={wouldExceedCap ? t.creditCapExceedNotice : undefined}
+                  className={`flex w-full items-start justify-between gap-3 rounded-lg p-2.5 text-left transition-colors ${
+                    wouldExceedCap
+                      ? "cursor-not-allowed opacity-55"
+                      : "hover:bg-slate-50"
+                  }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -203,8 +215,14 @@ export function ReplacePlaceholderModal({
                       {prereqText && <span>Prereq: {prereqText}</span>}
                     </div>
                   </div>
-                  <span className="mt-1 shrink-0 rounded-md bg-[#094183]/10 px-2.5 py-1 text-[11px] font-semibold text-[#094183]">
-                    {t.selectBtn}
+                  <span
+                    className={`mt-1 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                      wouldExceedCap
+                        ? "bg-slate-100 text-slate-400"
+                        : "bg-[#094183]/10 text-[#094183]"
+                    }`}
+                  >
+                    {wouldExceedCap ? t.creditCapExceedsBtn : t.selectBtn}
                   </span>
                 </button>
               );

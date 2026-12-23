@@ -33,6 +33,7 @@ import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { getUnimelbGrade } from "@/lib/wam";
 import { OPTIONAL_SEMESTERS } from "@/lib/semesters";
 import {
+  VALIDATION_RULES,
   getSemesterCreditLimits,
   type CourseDependencyChain,
   type ValidationResult,
@@ -57,6 +58,7 @@ interface SemesterBoardProps {
   onToggleAllowOverload: () => void;
   waivedCourses: string[];
   waivedPrereqFor: string[];
+  totalCredits: number;
   semesterSlotLimits: Record<string, number>;
   onUpdateSemesterSlotLimit: (
     semesterId: string,
@@ -119,6 +121,7 @@ export function SemesterBoard({
   onToggleAllowOverload,
   waivedCourses,
   waivedPrereqFor,
+  totalCredits,
   semesterSlotLimits,
   onUpdateSemesterSlotLimit,
   onWaiveCourse,
@@ -143,6 +146,7 @@ export function SemesterBoard({
   );
 
   const enabledSet = new Set(enabledOptionalSemesters);
+  const isAtCreditCap = totalCredits >= VALIDATION_RULES.TOTAL_MAX_CREDITS;
   const prereqSet = new Set(dependencyChain?.allPrerequisites ?? []);
   const unlockSet = new Set(dependencyChain?.allUnlocks ?? []);
   const coreqSet = new Set(dependencyChain?.corequisites ?? []);
@@ -982,9 +986,11 @@ export function SemesterBoard({
                                     }
                                   }}
                                   className={`group relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
-                                    isOverloadSlot
-                                      ? "border-amber-300/80 bg-amber-50/30 text-amber-700 hover:border-amber-400 hover:bg-amber-50/70"
-                                      : "border-slate-200/90 bg-slate-50/40 text-slate-400 hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
+                                    isAtCreditCap
+                                      ? "border-slate-200/70 bg-slate-50/30 text-slate-400 hover:border-slate-300 hover:bg-slate-50/70"
+                                      : isOverloadSlot
+                                        ? "border-amber-300/80 bg-amber-50/30 text-amber-700 hover:border-amber-400 hover:bg-amber-50/70"
+                                        : "border-slate-200/90 bg-slate-50/40 text-slate-400 hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
                                   }`}
                                 >
                                   {canRemoveEmptySlot && (
@@ -1009,17 +1015,25 @@ export function SemesterBoard({
                                   )}
                                   <span
                                     className={`flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-2xs ring-1 transition-all ${
-                                      isOverloadSlot
-                                        ? "text-amber-600 ring-amber-200 group-hover:bg-amber-500 group-hover:text-white group-hover:ring-amber-500"
-                                        : "text-slate-400 ring-slate-200/90 group-hover:bg-[#094183] group-hover:text-white group-hover:ring-[#094183]"
+                                      isAtCreditCap
+                                        ? "text-slate-300 ring-slate-200/80"
+                                        : isOverloadSlot
+                                          ? "text-amber-600 ring-amber-200 group-hover:bg-amber-500 group-hover:text-white group-hover:ring-amber-500"
+                                          : "text-slate-400 ring-slate-200/90 group-hover:bg-[#094183] group-hover:text-white group-hover:ring-[#094183]"
                                     }`}
                                   >
-                                    <Plus className="h-4 w-4" />
+                                    {isAtCreditCap ? (
+                                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                    ) : (
+                                      <Plus className="h-4 w-4" />
+                                    )}
                                   </span>
                                   <span className="text-xs font-medium">
-                                    {isOverloadSlot
-                                      ? t.addOverloadSlot
-                                      : t.addSubjectSlot}
+                                    {isAtCreditCap
+                                      ? t.creditCapSlotLabel
+                                      : isOverloadSlot
+                                        ? t.addOverloadSlot
+                                        : t.addSubjectSlot}
                                   </span>
                                 </div>
                               );

@@ -59,6 +59,12 @@ export const UI_TEXT = {
     removeTermBtn: "Remove term",
     undoRemoveBtn: "Remove",
     doneBtn: "Done",
+    creditCapReachedBanner:
+      "300 / 300 credit limit reached (UniMelb BSc cap). Remove a subject before adding another.",
+    creditCapExceedNotice:
+      "Cannot exceed 300 total credits (UniMelb BSc degree cap). Remove a subject first.",
+    creditCapSlotLabel: "300 pts limit reached",
+    creditCapExceedsBtn: "Over 300",
     yearPrefix: "Year",
     footerDisclaimer:
       "Course offerings and prerequisites are for planning reference only — always verify against the official UniMelb Handbook.",
@@ -217,6 +223,12 @@ export const UI_TEXT = {
     removeTermBtn: "移除此学期",
     undoRemoveBtn: "撤回",
     doneBtn: "完成",
+    creditCapReachedBanner:
+      "已达到 300 / 300 学分上限（墨大 BSc 毕业规定），如需加课请先撤回或移除已有课程。",
+    creditCapExceedNotice:
+      "总学分不能超过 300 分（墨大 BSc 学位上限），请先移除已有课程再添加。",
+    creditCapSlotLabel: "已满 300 学分",
+    creditCapExceedsBtn: "超300分",
     yearPrefix: "第",
     footerDisclaimer:
       "内置开课学期、前置课与评分模板仅供规划参考，正式选课请以墨尔本大学官方 Handbook 为准。",

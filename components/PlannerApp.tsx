@@ -26,7 +26,11 @@ import {
 } from "@/lib/placeholders";
 import { getVisibleSemesters } from "@/lib/semesters";
 import { calculateWamSummary } from "@/lib/wam";
-import { getCourseDependencyChain, validateDegreePlan } from "@/lib/validator";
+import {
+  VALIDATION_RULES,
+  getCourseDependencyChain,
+  validateDegreePlan,
+} from "@/lib/validator";
 import { createDemoDegreePlan } from "@/lib/demoPlan";
 import {
   EMPTY_DEGREE_PLAN,
@@ -337,9 +341,25 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     });
   };
 
-  const handleAddCourse = (courseCode: string, semesterId: string) => {
-    const course = courseMap.get(courseCode);
-    const isPlaceholder = Boolean(course?.isPlaceholder);
+  const handleAddCourse = (
+    courseCode: string,
+    semesterId: string,
+    courseOverride?: Course
+  ) => {
+    const course = courseOverride ?? courseMap.get(courseCode);
+    if (!course) return;
+    const isPlaceholder = Boolean(course.isPlaceholder);
+
+    if (
+      wamSummary.credits.total + course.credits >
+      VALIDATION_RULES.TOTAL_MAX_CREDITS
+    ) {
+      setStatusNotice({
+        type: "error",
+        text: t.creditCapExceedNotice,
+      });
+      return;
+    }
 
     updateActivePlan((prev) => {
       if (
@@ -348,6 +368,20 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       ) {
         return prev;
       }
+
+      const prevCatalogMap = new Map<string, Course>(courseMap);
+      for (const c of prev.customCourses) {
+        prevCatalogMap.set(c.code, c);
+      }
+      prevCatalogMap.set(course.code, course);
+      const prevTotalCredits = prev.plannedCourses.reduce(
+        (sum, item) => sum + (prevCatalogMap.get(item.courseCode)?.credits ?? 0),
+        0
+      );
+      if (prevTotalCredits + course.credits > VALIDATION_RULES.TOTAL_MAX_CREDITS) {
+        return prev;
+      }
+
       return {
         ...prev,
         plannedCourses: [
@@ -416,6 +450,26 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleReplacePlaceholder = (itemKey: string, newCourseCode: string) => {
+    const existingItem = plannedCourses.find(
+      (p) => getPlannedItemKey(p) === itemKey
+    );
+    const oldCourse = existingItem
+      ? courseMap.get(existingItem.courseCode)
+      : undefined;
+    const newCourse = courseMap.get(newCourseCode);
+    if (
+      oldCourse &&
+      newCourse &&
+      wamSummary.credits.total - oldCourse.credits + newCourse.credits >
+        VALIDATION_RULES.TOTAL_MAX_CREDITS
+    ) {
+      setStatusNotice({
+        type: "error",
+        text: t.creditCapExceedNotice,
+      });
+      return;
+    }
+
     updateActivePlan((prev) => {
       if (prev.plannedCourses.some((p) => p.courseCode === newCourseCode)) {
         return prev;
@@ -531,7 +585,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       customCourses: [...prev.customCourses, course],
     }));
     if (addToCurrentSemester) {
-      handleAddCourse(course.code, selectedSemesterId);
+      handleAddCourse(course.code, selectedSemesterId, course);
     }
   };
 
@@ -801,6 +855,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               }
               waivedCourses={waivedCourses}
               waivedPrereqFor={waivedPrereqFor}
+              totalCredits={wamSummary.credits.total}
               semesterSlotLimits={semesterSlotLimits}
               onUpdateSemesterSlotLimit={handleUpdateSemesterSlotLimit}
               onWaiveCourse={handleWaiveCourse}
@@ -843,6 +898,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         catalog={fullCatalog}
         plannedCodes={plannedCodes}
         plannedCounts={plannedCounts}
+        totalCredits={wamSummary.credits.total}
         visibleSemesters={visibleSemesters}
         selectedSemesterId={selectedSemesterId}
         onSelectSemester={setSelectedSemesterId}
@@ -881,6 +937,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               semesterLabel={semLabel}
               catalog={fullCatalog}
               plannedCodes={plannedCodes}
+              totalCredits={wamSummary.credits.total}
               onReplace={(newCode) =>
                 handleReplacePlaceholder(replacingItemKey, newCode)
               }

@@ -16,6 +16,7 @@ export const CS_MAJOR_CORE_CODES = [
 ] as const;
 
 export const VALIDATION_RULES = {
+  TOTAL_MAX_CREDITS: 300,
   STANDARD_MAX_CREDITS: 50,
   STANDARD_OVERLOAD_MAX_CREDITS: 62.5,
   INTENSIVE_MAX_CREDITS: 25,
@@ -33,6 +34,7 @@ export type ValidationSeverity = "error" | "warning";
 export type ValidationScope = "degree" | "semester" | "course";
 
 export type ValidationRuleId =
+  | "TOTAL_CREDITS_MAX_EXCEEDED"
   | "SEMESTER_OVERLOAD"
   | "PREREQUISITE_MISSING"
   | "PREREQUISITE_ORDER"
@@ -339,6 +341,17 @@ export function validateDegreePlan(
 
   // Rule 4 & Rule 5: Degree-level credit thresholds
   const { credits } = calculateWamSummary(plannedCourses, courseCatalog);
+
+  // Rule 4a: Total Degree Credit Cap (UniMelb BSc max 300 credits)
+  if (credits.total > VALIDATION_RULES.TOTAL_MAX_CREDITS) {
+    addIssue({
+      id: "degree:total-max",
+      ruleId: "TOTAL_CREDITS_MAX_EXCEEDED",
+      severity: "error",
+      scope: "degree",
+      message: `Total degree credits (${credits.total}) exceed the UniMelb BSc ${VALIDATION_RULES.TOTAL_MAX_CREDITS}-credit maximum.`,
+    });
+  }
 
   // Rule 4: Level Credit Thresholds
   if (credits.level1 > VALIDATION_RULES.LEVEL1_MAX_CREDITS) {
