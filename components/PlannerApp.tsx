@@ -412,7 +412,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             courseCode,
             semesterId,
             score: null,
-            gradeStatus: "expected",
+            gradeStatus: "actual",
           },
         ],
       };
