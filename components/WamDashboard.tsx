@@ -350,10 +350,10 @@ export function WamDashboard({
               />
             </div>
             <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-medium text-slate-600">
-              <span className="rounded-md bg-blue-50/90 px-1.5 py-0.5 text-blue-700">
+              <span className="rounded-md bg-blue-100/85 px-1.5 py-0.5 font-semibold text-[#094183]">
                 Sci {credits.science}
               </span>
-              <span className="rounded-md bg-teal-50/90 px-1.5 py-0.5 text-teal-700">
+              <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">
                 Brd {credits.breadth}
               </span>
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5">

@@ -514,22 +514,22 @@ export function SemesterBoard({
                               (i) => i.severity === "warning"
                             );
 
-                            // Top band styling (official planner card anatomy, refined UniMelb palette)
+                            // Top band styling (Plan A: UniMelb blue 4-tier hierarchy: Core > Science > Breadth > Slot)
                             let topBandClass =
-                              "bg-[#094183]/[0.08] text-[#094183]";
+                              "bg-blue-100/85 text-[#094183]";
                             let topBandLabel = course.category.toUpperCase();
                             if (isPlaceholder) {
-                              topBandClass = "bg-slate-100 text-slate-600";
+                              topBandClass = "bg-slate-50 text-slate-400";
                               topBandLabel =
                                 locale === "zh"
                                   ? `${t.slotBadge} · ${course.category}`
                                   : `SLOT · ${course.category.toUpperCase()}`;
                             } else if (course.isCore) {
-                              topBandClass = "bg-amber-100/90 text-amber-900";
+                              topBandClass = "bg-[#094183] text-white";
                               topBandLabel =
                                 locale === "zh" ? "CS 专业必修" : "CS CORE";
                             } else if (course.category === "Breadth") {
-                              topBandClass = "bg-teal-100/75 text-teal-800";
+                              topBandClass = "bg-stone-100/90 text-stone-600";
                               topBandLabel = "BREADTH";
                             }
 
@@ -544,6 +544,9 @@ export function SemesterBoard({
                             } else if (isPlaceholder) {
                               cardRingClass =
                                 "border-dashed border-slate-300 bg-slate-50/60 hover:border-[#094183]/50 hover:bg-white";
+                            } else if (course.isCore) {
+                              cardRingClass =
+                                "border-[#094183]/30 bg-white hover:border-[#094183]/55 shadow-[0_1px_3px_rgba(9,65,131,0.08)]";
                             }
 
                             const isDraggingThis = draggedItemKey === itemKey;
@@ -661,7 +664,9 @@ export function SemesterBoard({
                                         className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
                                           isTechnicalFail
                                             ? "bg-rose-600 text-white"
-                                            : "bg-white/75 text-slate-700 hover:bg-white"
+                                            : course.isCore
+                                              ? "bg-white/15 text-white hover:bg-white/25"
+                                              : "bg-white/80 text-slate-700 hover:bg-white"
                                         }`}
                                       >
                                         <Calculator className="h-2.5 w-2.5" />
@@ -691,7 +696,11 @@ export function SemesterBoard({
                                         onRemoveCourse(itemKey);
                                       }}
                                       title="Remove course"
-                                      className="rounded p-0.5 opacity-60 transition-all hover:bg-white/80 hover:text-rose-600 hover:opacity-100"
+                                      className={`rounded p-0.5 transition-all ${
+                                        course.isCore
+                                          ? "opacity-75 hover:bg-rose-500 hover:text-white hover:opacity-100"
+                                          : "opacity-60 hover:bg-white/80 hover:text-rose-600 hover:opacity-100"
+                                      }`}
                                     >
                                       <Trash2 className="h-3 w-3" />
                                     </button>

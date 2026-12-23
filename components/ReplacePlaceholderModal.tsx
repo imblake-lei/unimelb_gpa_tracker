@@ -194,8 +194,8 @@ export function ReplacePlaceholderModal({
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                           course.category === "Science"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-teal-50 text-teal-700"
+                            ? "bg-blue-100/85 text-[#094183]"
+                            : "bg-stone-100 text-stone-600"
                         }`}
                       >
                         {course.category}

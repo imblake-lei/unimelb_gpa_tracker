@@ -213,7 +213,7 @@ export function CourseCatalog({
                     className={`rounded-md py-1 text-[11px] font-semibold transition-all ${
                       categoryFilter === cat
                         ? cat === "Core"
-                          ? "bg-amber-500 text-white shadow-xs"
+                          ? "bg-[#094183] text-white shadow-xs"
                           : "bg-white text-[#094183] shadow-xs"
                         : "text-slate-500 hover:text-slate-800"
                     }`}
@@ -281,7 +281,7 @@ export function CourseCatalog({
                         {course.code}
                       </span>
                       {course.isCore && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-300/70">
+                        <span className="rounded bg-[#094183] px-1.5 py-0.5 text-[10px] font-bold text-white">
                           {t.coreBadge}
                         </span>
                       )}
@@ -293,8 +293,8 @@ export function CourseCatalog({
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                           course.category === "Science"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-teal-50 text-teal-700"
+                            ? "bg-blue-100/85 text-[#094183]"
+                            : "bg-stone-100 text-stone-600"
                         }`}
                       >
                         {course.category}
