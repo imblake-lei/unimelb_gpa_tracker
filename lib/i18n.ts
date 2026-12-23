@@ -51,8 +51,6 @@ export const UI_TEXT = {
     warningPlural: "Warnings",
     compareCopy: "Compare Copy",
     newPlan: "New Plan",
-    semesterBoard: "Semester Board",
-    dagGraph: "DAG Graph",
     subjectSearch: "Subject Search",
     addSubjectSlot: "Add Subject",
     addOverloadSlot: "Add Overload",
@@ -123,15 +121,7 @@ export const UI_TEXT = {
     excludesLabel: "Excludes:",
     addedBtn: "Added",
     addBtn: "Add",
-    // DAG Graph
-    dagEmptyTitle: "No courses in your plan yet",
-    dagEmptyDesc:
-      "Add courses from the catalog or click Load Demo Plan to explore the interactive prerequisite DAG graph.",
-    dagTitle: "Prerequisite DAG Graph",
     dagPrereq: "Prerequisite",
-    dagCoreq: "Co-requisite",
-    dagConflict: "Conflict / Order Error",
-    dagHint: "(Click any course to trace its dependency chain)",
     // AssessmentModal
     assessmentSubtitle: "Assessment Breakdown & Hurdle Simulator",
     nhModalTitle: "Technical Fail (NH) — Hurdle Requirement Not Met",
@@ -231,8 +221,6 @@ export const UI_TEXT = {
     warningPlural: "个警告",
     compareCopy: "复制对比",
     newPlan: "新建方案",
-    semesterBoard: "学期看板",
-    dagGraph: "依赖图谱",
     subjectSearch: "打开选课库",
     addSubjectSlot: "添加课程",
     addOverloadSlot: "超修加课",
@@ -302,15 +290,7 @@ export const UI_TEXT = {
     excludesLabel: "互斥：",
     addedBtn: "已添加",
     addBtn: "添加",
-    // DAG Graph
-    dagEmptyTitle: "当前方案还没有排课",
-    dagEmptyDesc:
-      "从右侧添加课程，或点击「加载示例方案」体验交互式前置课依赖图谱。",
-    dagTitle: "前置课依赖图谱 (DAG)",
     dagPrereq: "前置课",
-    dagCoreq: "同修课",
-    dagConflict: "互斥 / 顺序错误",
-    dagHint: "（点击任意课程节点高亮整条上下游链路）",
     // AssessmentModal
     assessmentSubtitle: "单科评分权重与 Hurdle（挂科红线）模拟器",
     nhModalTitle: "技术性挂科 (NH) — 未满足 Hurdle 要求",

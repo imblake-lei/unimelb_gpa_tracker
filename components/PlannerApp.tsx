@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  LayoutGrid,
-  GitBranch,
   Plus,
   Copy,
   X,
@@ -32,7 +30,6 @@ import {
 } from "@/lib/wamForecast";
 import {
   VALIDATION_RULES,
-  getCourseDependencyChain,
   validateDegreePlan,
 } from "@/lib/validator";
 import { createDemoDegreePlan } from "@/lib/demoPlan";
@@ -51,7 +48,6 @@ import {
 } from "@/lib/i18n";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
-import { DependencyGraphView } from "./DependencyGraphView";
 import { CourseCatalog } from "./CourseCatalog";
 import { CustomCourseModal } from "./CustomCourseModal";
 import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
@@ -69,10 +65,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     createDefaultWorkspace()
   );
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>("Y1-S1");
-  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(
-    null
-  );
-  const [viewMode, setViewMode] = useState<"board" | "graph">("board");
   const [isCatalogOpen, setIsCatalogOpen] = useState<boolean>(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
   const [replacingItemKey, setReplacingItemKey] = useState<string | null>(null);
@@ -289,14 +281,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     [plannedCourses, fullCatalog, allowOverload, waivedCourses, waivedPrereqFor]
   );
 
-  const dependencyChain = useMemo(
-    () =>
-      selectedCourseCode
-        ? getCourseDependencyChain(selectedCourseCode, fullCatalog)
-        : null,
-    [selectedCourseCode, fullCatalog]
-  );
-
   // Quick summary stats per plan tab for side-by-side comparison
   const planTabStats = useMemo(() => {
     return new Map(
@@ -326,7 +310,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   // Multi-plan actions
   const handleSelectPlan = (planId: string) => {
     setWorkspace((prev) => ({ ...prev, activePlanId: planId }));
-    setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
     setRenamingPlanId(null);
   };
@@ -352,7 +335,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       activePlanId: newId,
       plans: [...prev.plans, { id: newId, name: newName, plan: newPlan }],
     }));
-    setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
 
@@ -372,7 +354,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         prev.activePlanId === planId ? remaining[0].id : prev.activePlanId;
       return { ...prev, activePlanId: nextActive, plans: remaining };
     });
-    setSelectedCourseCode(null);
   };
 
   const handleCommitRename = () => {
@@ -501,20 +482,12 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleRemoveCourse = (itemKey: string) => {
-    const target = plannedCourses.find((p) => getPlannedItemKey(p) === itemKey);
     updateActivePlan((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.filter(
         (p) => getPlannedItemKey(p) !== itemKey
       ),
     }));
-    if (target && selectedCourseCode === target.courseCode) {
-      setSelectedCourseCode(null);
-    }
-  };
-
-  const handleToggleSelectCourse = (courseCode: string) => {
-    setSelectedCourseCode((prev) => (prev === courseCode ? null : courseCode));
   };
 
   const handleMoveCourse = (itemKey: string, targetSemesterId: string) => {
@@ -701,7 +674,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     }
     const demo = createDemoDegreePlan();
     updateActivePlan(() => demo);
-    setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
 
@@ -721,7 +693,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       ...EMPTY_DEGREE_PLAN,
       customCourses: prev.customCourses,
     }));
-    setSelectedCourseCode(null);
     setSelectedSemesterId("Y1-S1");
   };
 
@@ -746,7 +717,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         (p) => p.courseCode !== courseCode
       ),
     }));
-    setSelectedCourseCode((prev) => (prev === courseCode ? null : prev));
   };
 
   const handleExportJson = () => {
@@ -783,7 +753,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       }
 
       setWorkspace(parsed);
-      setSelectedCourseCode(null);
       setSelectedSemesterId("Y1-S1");
       setStatusNotice({
         type: "success",
@@ -940,7 +909,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           )}
         </div>
 
-        {/* Right Controls: Subject Search Drawer Trigger + View Mode Switcher */}
+        {/* Right Controls: Subject Search Drawer Trigger */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -950,92 +919,51 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             <Search className="h-3.5 w-3.5" />
             {t.subjectSearch}
           </button>
-
-          <div className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode("board")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
-                viewMode === "board"
-                  ? "bg-white text-[#094183] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              {t.semesterBoard}
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("graph")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all ${
-                viewMode === "graph"
-                  ? "bg-white text-[#094183] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-              {t.dagGraph}
-            </button>
-          </div>
         </div>
       </div>
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
-          {viewMode === "board" ? (
-            <SemesterBoard
-              locale={locale}
-              visibleSemesters={visibleSemesters}
-              enabledOptionalSemesters={enabledOptionalSemesters}
-              onToggleOptionalSemester={handleToggleOptionalSemester}
-              plannedCourses={plannedCourses}
-              courseMap={courseMap}
-              selectedSemesterId={selectedSemesterId}
-              onSelectSemester={setSelectedSemesterId}
-              onOpenCatalogForSemester={handleOpenCatalogForSemester}
-              allowOverload={allowOverload}
-              onToggleAllowOverload={() =>
-                updateActivePlan((prev) => ({
-                  ...prev,
-                  allowOverload: !prev.allowOverload,
-                }))
-              }
-              waivedCourses={waivedCourses}
-              waivedPrereqFor={waivedPrereqFor}
-              totalCredits={wamSummary.credits.total}
-              semesterSlotLimits={semesterSlotLimits}
-              onUpdateSemesterSlotLimit={handleUpdateSemesterSlotLimit}
-              onWaiveCourse={handleWaiveCourse}
-              onRemoveWaivedCourse={handleRemoveWaivedCourse}
-              onWaivePrereqFor={handleWaivePrereqFor}
-              onRemoveWaivedPrereqFor={handleRemoveWaivedPrereqFor}
-              validation={validation}
-              onRemoveCourse={handleRemoveCourse}
-              onMoveCourse={handleMoveCourse}
-              onSwapCourses={handleSwapCourses}
-              onAddCourse={handleAddCourse}
-              onUpdateScore={handleUpdateScore}
-              onUpdateGradeStatus={handleUpdateGradeStatus}
-              onOpenReplacePlaceholder={(itemKey) =>
-                setReplacingItemKey(itemKey)
-              }
-              onOpenAssessments={(itemKey) =>
-                setEditingAssessmentsKey(itemKey)
-              }
-            />
-          ) : (
-            <DependencyGraphView
-              locale={locale}
-              visibleSemesters={visibleSemesters}
-              plannedCourses={plannedCourses}
-              courseMap={courseMap}
-              selectedCourseCode={selectedCourseCode}
-              dependencyChain={dependencyChain}
-              validation={validation}
-              onToggleSelectCourse={handleToggleSelectCourse}
-              onClearSelectedCourse={() => setSelectedCourseCode(null)}
-            />
-          )}
+          <SemesterBoard
+            locale={locale}
+            visibleSemesters={visibleSemesters}
+            enabledOptionalSemesters={enabledOptionalSemesters}
+            onToggleOptionalSemester={handleToggleOptionalSemester}
+            plannedCourses={plannedCourses}
+            courseMap={courseMap}
+            selectedSemesterId={selectedSemesterId}
+            onSelectSemester={setSelectedSemesterId}
+            onOpenCatalogForSemester={handleOpenCatalogForSemester}
+            allowOverload={allowOverload}
+            onToggleAllowOverload={() =>
+              updateActivePlan((prev) => ({
+                ...prev,
+                allowOverload: !prev.allowOverload,
+              }))
+            }
+            waivedCourses={waivedCourses}
+            waivedPrereqFor={waivedPrereqFor}
+            totalCredits={wamSummary.credits.total}
+            semesterSlotLimits={semesterSlotLimits}
+            onUpdateSemesterSlotLimit={handleUpdateSemesterSlotLimit}
+            onWaiveCourse={handleWaiveCourse}
+            onRemoveWaivedCourse={handleRemoveWaivedCourse}
+            onWaivePrereqFor={handleWaivePrereqFor}
+            onRemoveWaivedPrereqFor={handleRemoveWaivedPrereqFor}
+            validation={validation}
+            onRemoveCourse={handleRemoveCourse}
+            onMoveCourse={handleMoveCourse}
+            onSwapCourses={handleSwapCourses}
+            onAddCourse={handleAddCourse}
+            onUpdateScore={handleUpdateScore}
+            onUpdateGradeStatus={handleUpdateGradeStatus}
+            onOpenReplacePlaceholder={(itemKey) =>
+              setReplacingItemKey(itemKey)
+            }
+            onOpenAssessments={(itemKey) =>
+              setEditingAssessmentsKey(itemKey)
+            }
+          />
         </div>
       </main>
 

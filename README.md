@@ -25,9 +25,8 @@ An interactive degree planning sandbox, prerequisite DAG validator, and Hurdle/W
 - **Multi-Plan Comparison Tabs**: Create, duplicate, rename, and switch between up to 4 degree plans (e.g., *Standard 3-Year* vs *Summer Fast-Track*) with automatic `localStorage` persistence and Backup / Restore.
 - **Repeatable Placeholder Slots**: Plan ahead with `Any Level 1/2/3 Breadth` and `Science Elective` slots that count toward credit rules and swap 1-click into concrete subjects later.
 
-### 4. Interactive Dual Views: Drag & Drop Board + Prerequisite DAG Graph
-- **Drag & Drop Semester Board**: Drag courses directly from the catalog into any semester or drag planned cards across semesters.
-- **Interactive DAG Graph View (`components/DependencyGraphView.tsx`)**: Switch to a chronological SVG dependency graph visualizing prerequisite, co-requisite, and conflict edges with click-to-trace upstream/downstream highlighting.
+### 4. Interactive Drag & Drop Semester Board
+- **Drag to Move or Swap**: Drag courses directly from the slide-over catalog into any semester, move planned cards across semesters, or drop one card onto another to swap positions cleanly.
 
 ### 5. Offline Annual Handbook Sync (`scripts/sync-handbook.mts`)
 - Decoupled JSON catalog (`data/courses.json`, 46 high-frequency BSc CS / Math / Breadth subjects) keeping runtime 100% static and instant.
@@ -43,7 +42,7 @@ An interactive degree planning sandbox, prerequisite DAG validator, and Hurdle/W
 
 ```text
 app/                      # Next.js App Router entry
-components/               # Interactive UI (Dashboard, SemesterBoard, DependencyGraphView,
+components/               # Interactive UI (Dashboard, SemesterBoard, WamForecastModal,
                           # CourseCatalog, AssessmentModal, ReplacePlaceholderModal, CustomCourseModal)
 data/courses.json         # Decoupled course catalog (46 UniMelb BSc CS/Math/Breadth subjects)
 lib/                      # Pure, testable domain modules + Vitest suites:
