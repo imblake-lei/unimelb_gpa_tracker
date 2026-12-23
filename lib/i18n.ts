@@ -98,6 +98,10 @@ export const UI_TEXT = {
     scorePlaceholder: "Score",
     actualStatus: "Actual",
     expectedStatus: "Expected",
+    passOnlyBtn: "Pass",
+    failOnlyBtn: "Fail",
+    excludedFromWamBadge: "No WAM",
+    passFailModalFooterNote: "Pass / Fail subject — excluded from WAM calculation",
     // CourseCatalog
     courseCatalog: "Course Catalog",
     customBtn: "Custom",
@@ -271,6 +275,10 @@ export const UI_TEXT = {
     scorePlaceholder: "分数",
     actualStatus: "实际分",
     expectedStatus: "预期分",
+    passOnlyBtn: "Pass",
+    failOnlyBtn: "Fail",
+    excludedFromWamBadge: "不计 WAM",
+    passFailModalFooterNote: "Pass / Fail 课程 — 不参与 WAM 均分计算",
     // CourseCatalog
     courseCatalog: "课程库",
     customBtn: "自定义",

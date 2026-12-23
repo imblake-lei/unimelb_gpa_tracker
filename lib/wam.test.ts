@@ -83,6 +83,41 @@ describe("calculateWamSummary", () => {
     expect(result.projectedWam).toBeCloseTo(84, 5);
     expect(result.credits.total).toBe(25);
   });
+
+  it("excludes Pass/Fail subjects (e.g. SCIE10005) from WAM and target WAM pool while counting their credits", () => {
+    const catalogWithPF: Course[] = [
+      ...sampleCatalog,
+      {
+        code: "SCIE10005",
+        name: "Today's Science, Tomorrow's World",
+        credits: 12.5,
+        level: 1,
+        category: "Science",
+        semesters: ["S1", "S2"],
+        isPassFail: true,
+        prerequisites: [],
+      },
+    ];
+    const planned: PlannedCourse[] = [
+      { courseCode: "COMP10001", semesterId: "Y1-S1", score: 80, gradeStatus: "actual" },
+      // Even if a score is present (e.g. Pass marker), it must NOT enter Actual or Projected WAM
+      { courseCode: "SCIE10005", semesterId: "Y1-S1", score: 100, gradeStatus: "actual" },
+    ];
+
+    const summary = calculateWamSummary(planned, catalogWithPF);
+    expect(summary.credits.total).toBe(25);
+    expect(summary.credits.science).toBe(25);
+    expect(summary.passFailCredits).toBe(12.5);
+    expect(summary.actualGradedCredits).toBe(12.5);
+    expect(summary.projectedGradedCredits).toBe(12.5);
+    expect(summary.actualWam).toBeCloseTo(80, 5);
+    expect(summary.projectedWam).toBeCloseTo(80, 5);
+
+    // Target WAM pool excludes the 12.5 Pass/Fail credits (300 - 12.5 = 287.5 WAM-eligible pool)
+    const target = calculateTargetWamRequired(summary, 80, 300);
+    expect(target.totalPoolCredits).toBe(287.5);
+    expect(target.remainingCredits).toBe(275);
+  });
 });
 
 describe("getUnimelbGrade", () => {

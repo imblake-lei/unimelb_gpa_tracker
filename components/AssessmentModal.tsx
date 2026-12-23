@@ -222,7 +222,7 @@ export function AssessmentModal({
 
   const handleSave = () => {
     let syncedScore: number | null | undefined = undefined;
-    if (syncToWam) {
+    if (!course.isPassFail && syncToWam) {
       if (finalMarkOverride !== null) {
         syncedScore = Math.round(finalMarkOverride);
       } else if (summary.liveProjectedScore !== null) {
@@ -873,15 +873,21 @@ export function AssessmentModal({
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-            <input
-              type="checkbox"
-              checked={syncToWam}
-              onChange={(e) => setSyncToWam(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
-            />
-            <span>{t.syncToWamLabel}</span>
-          </label>
+          {course.isPassFail ? (
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200/80">
+              {t.passFailModalFooterNote}
+            </span>
+          ) : (
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={syncToWam}
+                onChange={(e) => setSyncToWam(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
+              />
+              <span>{t.syncToWamLabel}</span>
+            </label>
+          )}
 
           <div className="flex items-center gap-2">
             <button

@@ -812,6 +812,55 @@ export function SemesterBoard({
                                     className="mt-auto pt-3"
                                   >
                                     <div className="flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5">
+                                    {course.isPassFail ? (
+                                      <div className="flex items-center gap-1">
+                                        <div className="inline-flex rounded-md border border-slate-200 bg-slate-50/70 p-0.5">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onUpdateScore(
+                                                itemKey,
+                                                planned.score !== null &&
+                                                  planned.score >= 50
+                                                  ? null
+                                                  : 100
+                                              )
+                                            }
+                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                                              planned.score !== null &&
+                                              planned.score >= 50
+                                                ? "bg-emerald-600 text-white shadow-2xs"
+                                                : "text-slate-500 hover:text-slate-800"
+                                            }`}
+                                          >
+                                            {t.passOnlyBtn}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onUpdateScore(
+                                                itemKey,
+                                                planned.score !== null &&
+                                                  planned.score < 50
+                                                  ? null
+                                                  : 0
+                                              )
+                                            }
+                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                                              planned.score !== null &&
+                                              planned.score < 50
+                                                ? "bg-rose-600 text-white shadow-2xs"
+                                                : "text-slate-500 hover:text-slate-800"
+                                            }`}
+                                          >
+                                            {t.failOnlyBtn}
+                                          </button>
+                                        </div>
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
+                                          {t.excludedFromWamBadge}
+                                        </span>
+                                      </div>
+                                    ) : (
                                     <div className="flex items-center gap-1">
                                       <input
                                         type="number"
@@ -878,6 +927,7 @@ export function SemesterBoard({
                                         )}
                                       </button>
                                     </div>
+                                    )}
 
                                     <select
                                       aria-label={`Move ${course.code} to semester`}

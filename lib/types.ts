@@ -34,6 +34,8 @@ export interface Course {
   antirequisites?: string[];
   /** True for mandatory Computing & Software Systems major core subjects. */
   isCore?: boolean;
+  /** True for ungraded Pass/Fail subjects (e.g., SCIE10005) excluded from WAM calculation. */
+  isPassFail?: boolean;
   syncedYear?: number;
   isCustom?: boolean;
   isPlaceholder?: boolean;

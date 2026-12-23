@@ -23,7 +23,7 @@ export function createDemoDegreePlan(): DegreePlan {
       { courseCode: "COMP10002", semesterId: "Y1-S2", score: 84, gradeStatus: "actual" },
       { courseCode: "MAST10006", semesterId: "Y1-S2", score: 77, gradeStatus: "actual" },
       { courseCode: "MAST10007", semesterId: "Y1-S2", score: 82, gradeStatus: "actual" },
-      { courseCode: "SCIE10005", semesterId: "Y1-S2", score: 80, gradeStatus: "actual" },
+      { courseCode: "SCIE10005", semesterId: "Y1-S2", score: 100, gradeStatus: "actual" },
 
       // Year 2 · Sem 1 (50 pts, Actual)
       { courseCode: "COMP20007", semesterId: "Y2-S1", score: 83, gradeStatus: "actual" },

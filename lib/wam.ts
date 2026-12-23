@@ -16,6 +16,8 @@ export interface WamSummary {
   projectedWam: number | null;
   actualGradedCredits: number;
   projectedGradedCredits: number;
+  /** Credits from ungraded Pass/Fail subjects (e.g. SCIE10005) excluded from WAM. */
+  passFailCredits?: number;
   credits: CreditBreakdown;
 }
 
@@ -55,6 +57,7 @@ export function calculateWamSummary(
   let actualGradedCredits = 0;
   let projectedWeightedSum = 0;
   let projectedGradedCredits = 0;
+  let passFailCredits = 0;
 
   for (const planned of plannedCourses) {
     const course = courseMap.get(planned.courseCode);
@@ -81,6 +84,12 @@ export function calculateWamSummary(
       if (course.category === "Science") {
         credits.level3Science += c;
       }
+    }
+
+    // Pass/Fail subjects (e.g., SCIE10005) count toward degree credits but never enter WAM
+    if (course.isPassFail) {
+      passFailCredits += c;
+      continue;
     }
 
     const hasValidScore =
@@ -111,6 +120,7 @@ export function calculateWamSummary(
         : null,
     actualGradedCredits,
     projectedGradedCredits,
+    passFailCredits,
     credits,
   };
 }
@@ -134,11 +144,12 @@ export function calculateTargetWamRequired(
 ): TargetWamResult {
   const completedCredits = summary.actualGradedCredits;
   const currentWam = summary.actualWam ?? 0;
-  const totalPoolCredits = Math.max(
-    degreeTargetCredits,
-    summary.credits.total,
-    completedCredits
+  const passFailCredits = summary.passFailCredits ?? 0;
+  const wamEligibleTotal = Math.max(
+    0,
+    Math.max(degreeTargetCredits, summary.credits.total) - passFailCredits
   );
+  const totalPoolCredits = Math.max(wamEligibleTotal, completedCredits);
   const remainingCredits = Math.max(0, totalPoolCredits - completedCredits);
 
   if (remainingCredits <= 0) {

@@ -89,6 +89,7 @@
     "level": 1,
     "category": "Science",
     "semesters": ["S1", "S2"],
+    "isPassFail": true,
     "prerequisites": []
   },
   {
