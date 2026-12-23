@@ -98,8 +98,31 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   useEffect(() => {
     const saved = loadWorkspaceFromStorage();
     if (saved) {
+      const migrationKey = "unimelb-bsc-default-actual-migrated-v1";
+      let hydrated = saved;
+      try {
+        if (!window.localStorage.getItem(migrationKey)) {
+          hydrated = {
+            ...saved,
+            plans: saved.plans.map((entry) => ({
+              ...entry,
+              plan: {
+                ...entry.plan,
+                plannedCourses: entry.plan.plannedCourses.map((course) =>
+                  course.score === null && course.gradeStatus === "expected"
+                    ? { ...course, gradeStatus: "actual" }
+                    : course
+                ),
+              },
+            })),
+          };
+          window.localStorage.setItem(migrationKey, "1");
+        }
+      } catch {
+        // Ignore storage errors
+      }
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setWorkspace(saved);
+      setWorkspace(hydrated);
     }
     setLocale(loadLocaleFromStorage());
     setIsHydrated(true);
