@@ -3,12 +3,10 @@
 import { useState } from "react";
 import {
   Trash2,
-  CalendarPlus,
   CheckCircle2,
   Sparkles,
   AlertCircle,
   AlertTriangle,
-  Gauge,
   X,
   ArrowRightLeft,
   ShieldCheck,
@@ -48,7 +46,6 @@ interface SemesterBoardProps {
   onSelectSemester: (semesterId: string) => void;
   onOpenCatalogForSemester: (semesterId: string) => void;
   allowOverload: boolean;
-  onToggleAllowOverload: () => void;
   waivedCourses: string[];
   waivedPrereqFor: string[];
   totalCredits: number;
@@ -76,13 +73,13 @@ function getSemesterShortTitle(semester: SemesterSlot, locale: Locale): string {
   if (locale === "zh") {
     switch (semester.term) {
       case "S1":
-        return "Semester 1（第一学期）";
+        return "Semester 1";
       case "S2":
-        return "Semester 2（第二学期）";
+        return "Semester 2";
       case "Summer":
-        return "Summer Term（夏季学期）";
+        return "Summer Term";
       case "Winter":
-        return "Winter Term（冬季学期）";
+        return "Winter Term";
     }
   }
   switch (semester.term) {
@@ -108,7 +105,6 @@ export function SemesterBoard({
   onSelectSemester,
   onOpenCatalogForSemester,
   allowOverload,
-  onToggleAllowOverload,
   waivedCourses,
   waivedPrereqFor,
   totalCredits,
@@ -129,6 +125,7 @@ export function SemesterBoard({
   onOpenAssessments,
 }: SemesterBoardProps) {
   const t = UI_TEXT[locale];
+  const isZh = locale === "zh";
   const [dragOverSemesterId, setDragOverSemesterId] = useState<string | null>(
     null
   );
@@ -154,80 +151,17 @@ export function SemesterBoard({
 
   return (
     <section className="flex flex-1 flex-col gap-4">
-      {/* Toolbar: Optional Summer/Winter Terms + Allow Overload Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <CalendarPlus className="h-3.5 w-3.5 text-[#094183]" />
-            <span>{t.optionalTerms}</span>
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {OPTIONAL_SEMESTERS.map((sem) => {
-              const active = enabledSet.has(sem.id);
-              const shortLabel =
-                locale === "zh"
-                  ? `大${sem.year === 1 ? "一" : sem.year === 2 ? "二" : "三"}${sem.term === "Summer" ? "夏" : "冬"}`
-                  : `Y${sem.year} ${sem.term === "Summer" ? "Sum" : "Win"}`;
-              return (
-                <button
-                  key={sem.id}
-                  type="button"
-                  title={sem.label}
-                  onClick={() => onToggleOptionalSemester(sem.id)}
-                  className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-all ${
-                    active
-                      ? "border-[#094183] bg-[#094183] text-white shadow-xs"
-                      : "border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
-                  }`}
-                >
-                  {active ? "− " : "+ "}
-                  {shortLabel}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Allow Overload Switch */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={allowOverload}
-          onClick={onToggleAllowOverload}
-          title="Standard semesters: 50 → 62.5 pts; Summer/Winter: 25 → 37.5 pts (UniMelb overload cap)"
-          className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-            allowOverload
-              ? "border-amber-300 bg-amber-50 text-amber-900"
-              : "border-slate-200/80 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
-          }`}
-        >
-          <Gauge className="h-3.5 w-3.5" />
-          <span>{t.allowOverload}</span>
-          <span
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-              allowOverload ? "bg-amber-500" : "bg-slate-300"
-            }`}
-          >
-            <span
-              className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                allowOverload ? "translate-x-3.5" : "translate-x-0.5"
-              }`}
-            />
-          </span>
-        </button>
-      </div>
-
-      {/* Waived Prerequisites / Prior Study Exemptions Bar */}
+      {/* Waived Prerequisites / Prior Study Exemptions Bar (only shown when active) */}
       {(waivedCourses.length > 0 || waivedPrereqFor.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 px-4 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800">
             <ShieldCheck className="h-3.5 w-3.5" />
             {t.exemptionsWaivers}
           </span>
           {waivedCourses.map((code) => (
             <span
               key={`waived-course-${code}`}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
             >
               {t.priorStudy} <strong className="font-mono">{code}</strong>
               <button
@@ -243,7 +177,7 @@ export function SemesterBoard({
           {waivedPrereqFor.map((code) => (
             <span
               key={`waived-for-${code}`}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
             >
               {t.waivedPrereqFor} <strong className="font-mono">{code}</strong>
               <button
@@ -259,10 +193,13 @@ export function SemesterBoard({
         </div>
       )}
 
-      {/* Year-Grouped Full-Width Horizontal Planner Rows (UniMelb Official Planner Style) */}
+      {/* Year-Grouped Full-Width Horizontal Planner Rows */}
       <div className="flex flex-col gap-5">
         {years.map((year) => {
           const yearSemesters = visibleSemesters.filter((s) => s.year === year);
+          const availableOptionalForYear = OPTIONAL_SEMESTERS.filter(
+            (s) => s.year === year && !enabledSet.has(s.id)
+          );
           const yearCredits = yearSemesters.reduce((sum, sem) => {
             const semItems = plannedCourses.filter(
               (p) => p.semesterId === sem.id
@@ -277,30 +214,27 @@ export function SemesterBoard({
             );
           }, 0);
           const isCollapsed = collapsedYears.has(year);
-          const yearTitle =
-            locale === "zh"
-              ? `第 ${year} 年 (Year ${year})`
-              : `Year ${year}`;
+          const yearTitle = isZh ? `Year ${year} · 第 ${year} 年` : `Year ${year}`;
 
           return (
             <div
               key={year}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5"
+              className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.025)] sm:p-5"
             >
-              {/* Year Section Header */}
-              <div className="flex items-center justify-between gap-3">
+              {/* Year Section Header + Subtle Inline Optional Term Triggers */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => toggleYearCollapse(year)}
-                  className="flex items-center gap-2 text-left group"
+                  className="group flex items-center gap-2 text-left"
                 >
-                  <h2 className="text-base font-bold tracking-tight text-slate-900">
+                  <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">
                     {yearTitle}
                   </h2>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-500">
+                  <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500">
                     {yearCredits} pts
                   </span>
-                  <span className="rounded-md p-1 text-slate-400 transition-colors group-hover:bg-slate-100 group-hover:text-slate-700">
+                  <span className="rounded-md p-1 text-slate-400 transition-colors group-hover:bg-stone-100 group-hover:text-slate-700">
                     {isCollapsed ? (
                       <ChevronDown className="h-4 w-4" />
                     ) : (
@@ -308,6 +242,22 @@ export function SemesterBoard({
                     )}
                   </span>
                 </button>
+
+                {!isCollapsed && availableOptionalForYear.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    {availableOptionalForYear.map((sem) => (
+                      <button
+                        key={sem.id}
+                        type="button"
+                        onClick={() => onToggleOptionalSemester(sem.id)}
+                        className="inline-flex items-center gap-1 rounded-full border border-black/[0.07] bg-stone-50/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:border-[#094183]/30 hover:bg-[#094183]/[0.04] hover:text-[#094183]"
+                      >
+                        <Plus className="h-3 w-3" />
+                        {sem.term}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Semesters inside this Year */}
@@ -322,6 +272,41 @@ export function SemesterBoard({
                         acc + (courseMap.get(item.courseCode)?.credits ?? 0),
                       0
                     );
+
+                    // Compute Semester WAM (credit-weighted across graded non-Pass/Fail courses)
+                    let semActualSum = 0;
+                    let semActualCredits = 0;
+                    let semAllSum = 0;
+                    let semAllCredits = 0;
+                    for (const item of items) {
+                      const c = courseMap.get(item.courseCode);
+                      if (!c || c.isPassFail) continue;
+                      if (
+                        item.score !== null &&
+                        typeof item.score === "number" &&
+                        !Number.isNaN(item.score)
+                      ) {
+                        semAllSum += item.score * c.credits;
+                        semAllCredits += c.credits;
+                        if (item.gradeStatus === "actual") {
+                          semActualSum += item.score * c.credits;
+                          semActualCredits += c.credits;
+                        }
+                      }
+                    }
+                    const semWam =
+                      semActualCredits > 0
+                        ? {
+                            value: semActualSum / semActualCredits,
+                            isEstimate: false,
+                          }
+                        : semAllCredits > 0
+                          ? {
+                              value: semAllSum / semAllCredits,
+                              isEstimate: true,
+                            }
+                          : null;
+
                     const isSelected = semester.id === selectedSemesterId;
                     const limits = getSemesterCreditLimits(
                       semester,
@@ -395,20 +380,20 @@ export function SemesterBoard({
                             onAddCourse(catalogCode, semester.id);
                           }
                         }}
-                        className={`rounded-xl p-2.5 transition-all ${
+                        className={`rounded-xl p-2 transition-all ${
                           isDragOver
-                            ? "bg-[#094183]/[0.05] ring-2 ring-[#094183]/40"
+                            ? "bg-[#094183]/[0.04] ring-2 ring-[#094183]/35"
                             : hasSemError
-                              ? "bg-rose-50/40 ring-1 ring-rose-300"
+                              ? "bg-rose-50/40 ring-1 ring-rose-200"
                               : isSelected
-                                ? "bg-slate-50/70 ring-1 ring-slate-200/80"
+                                ? "bg-stone-50/60"
                                 : "bg-transparent"
                         }`}
                       >
-                        {/* Semester Row Header: Title (+ Remove button for Summer/Winter) on left, Credits on right */}
-                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                        {/* Semester Row Header: Title on left, Semester WAM + Credits on right */}
+                        <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
                           <div className="flex items-center gap-2">
-                            <h3 className="text-xs font-semibold text-slate-700">
+                            <h3 className="text-xs font-semibold tracking-wide text-slate-600">
                               {getSemesterShortTitle(semester, locale)}
                             </h3>
                             {canAddMoreSlots && (
@@ -422,9 +407,9 @@ export function SemesterBoard({
                                     nextCap >= maxSlotCount ? undefined : nextCap
                                   );
                                 }}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:bg-[#094183]/5 hover:text-[#094183]"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.07] bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-[#094183]/35 hover:text-[#094183]"
                               >
-                                <Plus className="h-3 w-3" />
+                                <Plus className="h-2.5 w-2.5" />
                                 {t.addEmptySlotBtn}
                               </button>
                             )}
@@ -436,25 +421,47 @@ export function SemesterBoard({
                                   onToggleOptionalSemester(semester.id);
                                 }}
                                 title={`${t.removeTermBtn} (${semester.label})`}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.07] bg-white px-2 py-0.5 text-[10px] font-medium text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                               >
-                                <Minus className="h-3 w-3" />
+                                <Minus className="h-2.5 w-2.5" />
                                 {t.removeTermBtn}
                               </button>
                             )}
                           </div>
 
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                              hasSemError
-                                ? "bg-rose-100 text-rose-800"
-                                : hasSemWarning
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "text-slate-400"
-                            }`}
-                          >
-                            {semCredits} / {limits.activeMax} pts
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            {semWam && (
+                              <span
+                                className={`text-[11px] font-medium tabular-nums ${
+                                  semWam.isEstimate
+                                    ? "text-slate-400"
+                                    : "text-slate-600"
+                                }`}
+                              >
+                                {semWam.isEstimate
+                                  ? isZh
+                                    ? "预期均分 "
+                                    : "Est. WAM "
+                                  : isZh
+                                    ? "学期 WAM "
+                                    : "WAM "}
+                                <strong className="font-semibold text-slate-800">
+                                  {semWam.value.toFixed(1)}
+                                </strong>
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                                hasSemError
+                                  ? "bg-rose-100 text-rose-700"
+                                  : hasSemWarning
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "text-slate-400"
+                              }`}
+                            >
+                              {semCredits} / {limits.activeMax} pts
+                            </span>
+                          </div>
                         </div>
 
                         {/* Semester-level validation banner (overload) */}
@@ -465,8 +472,8 @@ export function SemesterBoard({
                                 key={issue.id}
                                 className={`flex items-start gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
                                   issue.severity === "error"
-                                    ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
-                                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                                    ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80"
                                 }`}
                               >
                                 {issue.severity === "error" ? (
@@ -514,39 +521,37 @@ export function SemesterBoard({
                               (i) => i.severity === "warning"
                             );
 
-                            // Top band styling (Plan A: UniMelb blue 4-tier hierarchy: Core > Science > Breadth > Slot)
+                            // Plan A: UniMelb blue 4-tier hierarchy (Core > Science > Breadth > Slot)
                             let topBandClass =
                               "bg-blue-100/85 text-[#094183]";
                             let topBandLabel = course.category.toUpperCase();
                             if (isPlaceholder) {
-                              topBandClass = "bg-slate-50 text-slate-400";
-                              topBandLabel =
-                                locale === "zh"
-                                  ? `${t.slotBadge} · ${course.category}`
-                                  : `SLOT · ${course.category.toUpperCase()}`;
+                              topBandClass = "bg-stone-50 text-stone-400";
+                              topBandLabel = isZh
+                                ? `${t.slotBadge} · ${course.category}`
+                                : `SLOT · ${course.category.toUpperCase()}`;
                             } else if (course.isCore) {
                               topBandClass = "bg-[#094183] text-white";
-                              topBandLabel =
-                                locale === "zh" ? "CS 专业必修" : "CS CORE";
+                              topBandLabel = isZh ? "CS CORE 必修" : "CS CORE";
                             } else if (course.category === "Breadth") {
                               topBandClass = "bg-stone-100/90 text-stone-600";
                               topBandLabel = "BREADTH";
                             }
 
                             let cardRingClass =
-                              "border-slate-200/90 bg-white hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+                              "border-black/[0.07] bg-white hover:border-black/[0.15] shadow-[0_1px_2px_rgba(0,0,0,0.03)]";
                             if (hasCardError || isTechnicalFail) {
                               cardRingClass =
-                                "border-rose-300 bg-white ring-1 ring-rose-200";
+                                "border-rose-300 bg-white ring-1 ring-rose-200/80";
                             } else if (hasCardWarning) {
                               cardRingClass =
                                 "border-amber-300 bg-white ring-1 ring-amber-200/70";
                             } else if (isPlaceholder) {
                               cardRingClass =
-                                "border-dashed border-slate-300 bg-slate-50/60 hover:border-[#094183]/50 hover:bg-white";
+                                "border-dashed border-stone-300 bg-stone-50/50 hover:border-[#094183]/45 hover:bg-white";
                             } else if (course.isCore) {
                               cardRingClass =
-                                "border-[#094183]/30 bg-white hover:border-[#094183]/55 shadow-[0_1px_3px_rgba(9,65,131,0.08)]";
+                                "border-[#094183]/25 bg-white hover:border-[#094183]/50 shadow-[0_1px_3px_rgba(9,65,131,0.07)]";
                             }
 
                             const isDraggingThis = draggedItemKey === itemKey;
@@ -557,7 +562,7 @@ export function SemesterBoard({
 
                             if (isSwapTarget) {
                               cardRingClass =
-                                "border-[#094183] bg-[#094183]/[0.05] ring-2 ring-[#094183]/50 shadow-md";
+                                "border-[#094183] bg-[#094183]/[0.04] ring-2 ring-[#094183]/45 shadow-md";
                             }
 
                             return (
@@ -565,13 +570,12 @@ export function SemesterBoard({
                                 key={itemKey}
                                 draggable
                                 onDragStart={(e) => {
-                                  e.stopPropagation();
-                                  setDraggedItemKey(itemKey);
                                   e.dataTransfer.setData(
                                     "application/x-unimelb-planned",
                                     itemKey
                                   );
                                   e.dataTransfer.effectAllowed = "move";
+                                  setDraggedItemKey(itemKey);
                                 }}
                                 onDragEnd={() => {
                                   setDraggedItemKey(null);
@@ -600,17 +604,19 @@ export function SemesterBoard({
                                       e.relatedTarget as Node | null
                                     )
                                   ) {
-                                    setDragOverItemKey((prev) =>
-                                      prev === itemKey ? null : prev
-                                    );
+                                    if (dragOverItemKey === itemKey) {
+                                      setDragOverItemKey(null);
+                                    }
                                   }
                                 }}
                                 onDrop={(e) => {
-                                  const movedItemKey =
-                                    e.dataTransfer.getData(
-                                      "application/x-unimelb-planned"
-                                    ) || draggedItemKey;
-                                  if (movedItemKey && movedItemKey !== itemKey) {
+                                  const movedItemKey = e.dataTransfer.getData(
+                                    "application/x-unimelb-planned"
+                                  );
+                                  if (
+                                    movedItemKey &&
+                                    movedItemKey !== itemKey
+                                  ) {
                                     e.preventDefault();
                                     e.stopPropagation();
                                     setDraggedItemKey(null);
@@ -619,35 +625,28 @@ export function SemesterBoard({
                                     onSwapCourses(movedItemKey, itemKey);
                                   }
                                 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                }}
-                                title={
-                                  isPlaceholder
-                                    ? "Drag to move or drop onto another card to swap, or click Replace"
-                                    : "Drag to move or drop onto another card to swap"
-                                }
-                                className={`relative flex min-h-[168px] cursor-grab flex-col overflow-hidden rounded-xl border transition-all active:cursor-grabbing ${cardRingClass} ${
+                                className={`group/card relative flex min-h-[154px] cursor-grab flex-col overflow-hidden rounded-xl border transition-all active:cursor-grabbing ${cardRingClass} ${
                                   isDraggingThis
-                                    ? "scale-[0.98] opacity-50"
+                                    ? "opacity-45 ring-1 ring-slate-300"
                                     : ""
                                 }`}
                               >
                                 {isSwapTarget && (
-                                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#094183]/[0.08] backdrop-blur-[0.5px]">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#094183] px-3 py-1 text-xs font-semibold text-white shadow-md">
+                                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#094183]/[0.06] backdrop-blur-[1px]">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#094183] px-3 py-1 text-xs font-medium text-white shadow-md">
                                       <ArrowRightLeft className="h-3.5 w-3.5" />
                                       {t.dropToSwap}
                                     </span>
                                   </div>
                                 )}
+
                                 {/* Card Colored Top Header Band */}
                                 <div
                                   className={`flex items-center justify-between gap-1.5 px-3 py-1.5 ${topBandClass}`}
                                 >
                                   <div className="flex min-w-0 items-center gap-1">
-                                    <GripVertical className="h-3 w-3 shrink-0 opacity-45" />
-                                    <span className="truncate text-[10px] font-bold tracking-wider">
+                                    <GripVertical className="h-3 w-3 shrink-0 opacity-40" />
+                                    <span className="truncate text-[10px] font-semibold tracking-wider">
                                       {topBandLabel}
                                     </span>
                                   </div>
@@ -660,13 +659,17 @@ export function SemesterBoard({
                                           e.stopPropagation();
                                           onOpenAssessments(itemKey);
                                         }}
-                                        title="Open Assessment Breakdown & Hurdle Calculator"
-                                        className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                                        title={
+                                          isZh
+                                            ? "打开单科评分权重与 Hurdle 计算器"
+                                            : "Open Assessment Breakdown & Hurdle Calculator"
+                                        }
+                                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                                           isTechnicalFail
                                             ? "bg-rose-600 text-white"
                                             : course.isCore
                                               ? "bg-white/15 text-white hover:bg-white/25"
-                                              : "bg-white/80 text-slate-700 hover:bg-white"
+                                              : "bg-white/80 text-slate-600 hover:bg-white hover:text-slate-900"
                                         }`}
                                       >
                                         <Calculator className="h-2.5 w-2.5" />
@@ -683,7 +686,7 @@ export function SemesterBoard({
                                           onOpenReplacePlaceholder(itemKey);
                                         }}
                                         title={t.replaceBtn}
-                                        className="inline-flex items-center gap-0.5 rounded bg-white/85 px-1.5 py-0.5 text-[10px] font-semibold text-[#094183] transition-colors hover:bg-white"
+                                        className="inline-flex items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[#094183] transition-colors hover:bg-white"
                                       >
                                         <ArrowRightLeft className="h-2.5 w-2.5" />
                                         {t.replaceBtn}
@@ -695,11 +698,12 @@ export function SemesterBoard({
                                         e.stopPropagation();
                                         onRemoveCourse(itemKey);
                                       }}
-                                      title="Remove course"
-                                      className={`rounded p-0.5 transition-all ${
+                                      title={isZh ? "移除课程" : "Remove course"}
+                                      aria-label={isZh ? "移除课程" : "Remove course"}
+                                      className={`rounded p-0.5 opacity-0 transition-all group-hover/card:opacity-100 focus-visible:opacity-100 ${
                                         course.isCore
-                                          ? "opacity-75 hover:bg-rose-500 hover:text-white hover:opacity-100"
-                                          : "opacity-60 hover:bg-white/80 hover:text-rose-600 hover:opacity-100"
+                                          ? "hover:bg-rose-500 hover:text-white"
+                                          : "text-slate-500 hover:bg-white/90 hover:text-rose-600"
                                       }`}
                                     >
                                       <Trash2 className="h-3 w-3" />
@@ -708,42 +712,28 @@ export function SemesterBoard({
                                 </div>
 
                                 {/* Card Main Body */}
-                                <div className="flex flex-1 flex-col p-3">
-                                  {/* Code | Level | Credits line */}
-                                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                                    <span className="font-mono font-bold text-slate-800">
+                                <div className="flex flex-1 flex-col px-3.5 py-3">
+                                  {/* Code · Level · Credits */}
+                                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                                    <span className="font-mono font-semibold text-slate-700">
                                       {course.code}
                                     </span>
-                                    <span className="text-slate-300">|</span>
-                                    <span>Level {course.level}</span>
-                                    <span className="text-slate-300">|</span>
+                                    <span>·</span>
+                                    <span>L{course.level}</span>
+                                    <span>·</span>
                                     <span className="tabular-nums">
                                       {course.credits} pts
                                     </span>
                                   </div>
 
-                                  {/* Bold Course Title */}
-                                  <p className="mt-1 line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900">
+                                  {/* Crisp Course Title */}
+                                  <p className="mt-1 line-clamp-2 text-[13.5px] font-semibold leading-snug text-slate-900">
                                     {course.name}
                                   </p>
 
-                                  {/* Offered Term Chips */}
-                                  {!isPlaceholder && (
-                                    <div className="mt-2 flex flex-wrap gap-1">
-                                      {course.semesters.map((term) => (
-                                        <span
-                                          key={term}
-                                          className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
-                                        >
-                                          {term}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  )}
-
                                   {/* Technical Fail (NH) Alert */}
                                   {isTechnicalFail && (
-                                    <div className="mt-2 flex items-center gap-1 rounded-md bg-rose-100 px-2 py-1 text-[10px] font-semibold text-rose-800">
+                                    <div className="mt-2 flex items-center gap-1 rounded-md bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200/80">
                                       <ShieldAlert className="h-3 w-3 shrink-0" />
                                       <span className="truncate">
                                         {t.nhCardBanner}
@@ -775,8 +765,8 @@ export function SemesterBoard({
                                             key={issue.id}
                                             className={`flex items-start justify-between gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium leading-tight ${
                                               issue.severity === "error"
-                                                ? "bg-rose-50 text-rose-800 ring-1 ring-rose-200/80"
-                                                : "bg-amber-50 text-amber-900 ring-1 ring-amber-200/80"
+                                                ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                                                : "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80"
                                             }`}
                                           >
                                             <div className="flex items-start gap-1">
@@ -802,7 +792,7 @@ export function SemesterBoard({
                                                     );
                                                   }
                                                 }}
-                                                className="shrink-0 rounded border border-rose-300 bg-white px-1.5 py-0.5 text-[9px] font-bold text-rose-700 hover:bg-rose-50"
+                                                className="shrink-0 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 hover:bg-rose-50"
                                               >
                                                 {singleRelatedCode
                                                   ? `${t.ignoreBtn} ${singleRelatedCode}`
@@ -815,143 +805,139 @@ export function SemesterBoard({
                                     </div>
                                   )}
 
-                                  {/* Bottom Controls Row (Pinned to bottom via mt-auto) */}
+                                  {/* Spacious Bottom Score Row (No cluttered native <select>!) */}
                                   <div
                                     onClick={(e) => e.stopPropagation()}
                                     className="mt-auto pt-3"
                                   >
-                                    <div className="flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5">
-                                    {course.isPassFail ? (
-                                      <div className="flex items-center gap-1">
-                                        <div className="inline-flex rounded-md border border-slate-200 bg-slate-50/70 p-0.5">
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onUpdateScore(
-                                                itemKey,
+                                    <div className="flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2.5">
+                                      {course.isPassFail ? (
+                                        <>
+                                          <div className="inline-flex rounded-lg border border-black/[0.07] bg-stone-50 p-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onUpdateScore(
+                                                  itemKey,
+                                                  planned.score !== null &&
+                                                    planned.score >= 50
+                                                    ? null
+                                                    : 100
+                                                )
+                                              }
+                                              className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
                                                 planned.score !== null &&
-                                                  planned.score >= 50
-                                                  ? null
-                                                  : 100
-                                              )
-                                            }
-                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                                              planned.score !== null &&
-                                              planned.score >= 50
-                                                ? "bg-emerald-600 text-white shadow-2xs"
-                                                : "text-slate-500 hover:text-slate-800"
-                                            }`}
-                                          >
-                                            {t.passOnlyBtn}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onUpdateScore(
-                                                itemKey,
+                                                planned.score >= 50
+                                                  ? "bg-emerald-600 text-white"
+                                                  : "text-slate-500 hover:text-slate-800"
+                                              }`}
+                                            >
+                                              {t.passOnlyBtn}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onUpdateScore(
+                                                  itemKey,
+                                                  planned.score !== null &&
+                                                    planned.score < 50
+                                                    ? null
+                                                    : 0
+                                                )
+                                              }
+                                              className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
                                                 planned.score !== null &&
-                                                  planned.score < 50
-                                                  ? null
-                                                  : 0
-                                              )
-                                            }
-                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                                              planned.score !== null &&
-                                              planned.score < 50
-                                                ? "bg-rose-600 text-white shadow-2xs"
-                                                : "text-slate-500 hover:text-slate-800"
-                                            }`}
-                                          >
-                                            {t.failOnlyBtn}
-                                          </button>
-                                        </div>
-                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
-                                          {t.excludedFromWamBadge}
-                                        </span>
-                                      </div>
-                                    ) : (
-                                    <div className="flex items-center gap-1">
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        step={1}
-                                        placeholder={t.scorePlaceholder}
-                                        value={planned.score ?? ""}
-                                        onChange={(e) => {
-                                          const raw = e.target.value;
-                                          if (raw === "") {
-                                            onUpdateScore(itemKey, null);
-                                            return;
-                                          }
-                                          const parsed = Number(raw);
-                                          if (!Number.isNaN(parsed)) {
-                                            const clamped = Math.max(
-                                              0,
-                                              Math.min(100, parsed)
-                                            );
-                                            onUpdateScore(itemKey, clamped);
-                                          }
-                                        }}
-                                        className="w-13 rounded-md border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-[11px] font-semibold tabular-nums text-slate-900 focus:border-[#094183] focus:bg-white focus:outline-none"
-                                      />
-                                      {grade && (
-                                        <span
-                                          className={`rounded px-1 py-0.5 text-[9px] font-bold ${
-                                            grade === "NH" || grade === "N"
-                                              ? "bg-rose-600 text-white"
-                                              : "bg-slate-100 text-slate-700"
-                                          }`}
-                                        >
-                                          {grade}
-                                        </span>
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onUpdateGradeStatus(
-                                            itemKey,
-                                            planned.gradeStatus === "actual"
-                                              ? "expected"
-                                              : "actual"
-                                          )
-                                        }
-                                        className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-1 text-[10px] font-medium transition-colors ${
-                                          planned.gradeStatus === "actual"
-                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                            : "border-amber-200 bg-amber-50 text-amber-700"
-                                        }`}
-                                        title="Toggle Actual vs Expected"
-                                      >
-                                        {planned.gradeStatus === "actual" ? (
-                                          <>
-                                            <CheckCircle2 className="h-2.5 w-2.5" />
-                                            {t.actualStatus}
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Sparkles className="h-2.5 w-2.5" />
-                                            {t.expectedStatus}
-                                          </>
-                                        )}
-                                      </button>
-                                    </div>
-                                    )}
+                                                planned.score < 50
+                                                  ? "bg-rose-600 text-white"
+                                                  : "text-slate-500 hover:text-slate-800"
+                                              }`}
+                                            >
+                                              {t.failOnlyBtn}
+                                            </button>
+                                          </div>
+                                          <span className="text-[10px] font-medium text-slate-400">
+                                            {t.excludedFromWamBadge}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="number"
+                                              min={0}
+                                              max={100}
+                                              step={1}
+                                              placeholder={t.scorePlaceholder}
+                                              value={planned.score ?? ""}
+                                              onChange={(e) => {
+                                                const raw = e.target.value;
+                                                if (raw === "") {
+                                                  onUpdateScore(itemKey, null);
+                                                  return;
+                                                }
+                                                const parsed = Number(raw);
+                                                if (!Number.isNaN(parsed)) {
+                                                  const clamped = Math.max(
+                                                    0,
+                                                    Math.min(100, parsed)
+                                                  );
+                                                  onUpdateScore(
+                                                    itemKey,
+                                                    clamped
+                                                  );
+                                                }
+                                              }}
+                                              className="w-14 rounded-lg border border-black/[0.08] bg-stone-50/70 px-2 py-1 text-xs font-semibold tabular-nums text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[#094183] focus:bg-white focus:outline-none"
+                                            />
+                                            {grade && (
+                                              <span
+                                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                  grade === "NH" || grade === "N"
+                                                    ? "bg-rose-600 text-white"
+                                                    : "bg-stone-100 text-slate-600"
+                                                }`}
+                                              >
+                                                {grade}
+                                              </span>
+                                            )}
+                                          </div>
 
-                                    <select
-                                      aria-label={`Move ${course.code} to semester`}
-                                      value={planned.semesterId}
-                                      onChange={(e) =>
-                                        onMoveCourse(itemKey, e.target.value)
-                                      }
-                                      className="max-w-[82px] truncate rounded-md border border-slate-200 bg-white px-1 py-1 text-[10px] text-slate-500 focus:border-[#094183] focus:outline-none"
-                                    >
-                                      {visibleSemesters.map((s) => (
-                                        <option key={s.id} value={s.id}>
-                                          {s.id}
-                                        </option>
-                                      ))}
-                                    </select>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onUpdateGradeStatus(
+                                                itemKey,
+                                                planned.gradeStatus === "actual"
+                                                  ? "expected"
+                                                  : "actual"
+                                              )
+                                            }
+                                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+                                              planned.gradeStatus === "actual"
+                                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100/70"
+                                                : "bg-amber-50 text-amber-700 hover:bg-amber-100/70"
+                                            }`}
+                                            title={
+                                              isZh
+                                                ? "点击切换实际分 / 预期分"
+                                                : "Toggle Actual vs Expected"
+                                            }
+                                          >
+                                            {planned.gradeStatus ===
+                                            "actual" ? (
+                                              <>
+                                                <CheckCircle2 className="h-2.5 w-2.5" />
+                                                {t.actualStatus}
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Sparkles className="h-2.5 w-2.5" />
+                                                {t.expectedStatus}
+                                              </>
+                                            )}
+                                          </button>
+                                        </>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -959,7 +945,7 @@ export function SemesterBoard({
                             );
                           })}
 
-                          {/* Ghost "+ Add Subject" Slot Cards to visually complete the grid */}
+                          {/* Ghost "+ Add Subject" Slot Cards */}
                           {Array.from({ length: emptySlotCount }).map(
                             (_, idx) => {
                               const isOverloadSlot =
@@ -979,12 +965,12 @@ export function SemesterBoard({
                                       onOpenCatalogForSemester(semester.id);
                                     }
                                   }}
-                                  className={`group relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
+                                  className={`group/slot relative flex min-h-[154px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 transition-all ${
                                     isAtCreditCap
-                                      ? "border-slate-200/70 bg-slate-50/30 text-slate-400 hover:border-slate-300 hover:bg-slate-50/70"
+                                      ? "border-black/[0.06] bg-stone-50/40 text-slate-400 hover:border-black/15"
                                       : isOverloadSlot
-                                        ? "border-amber-300/80 bg-amber-50/30 text-amber-700 hover:border-amber-400 hover:bg-amber-50/70"
-                                        : "border-slate-200/90 bg-slate-50/40 text-slate-400 hover:border-[#094183]/45 hover:bg-[#094183]/[0.025] hover:text-[#094183]"
+                                        ? "border-amber-300/70 bg-amber-50/25 text-amber-700 hover:border-amber-400 hover:bg-amber-50/60"
+                                        : "border-black/[0.10] bg-stone-50/35 text-slate-400 hover:border-[#094183]/35 hover:bg-[#094183]/[0.02] hover:text-[#094183]"
                                   }`}
                                 >
                                   {canRemoveEmptySlot && (
@@ -1002,27 +988,27 @@ export function SemesterBoard({
                                       }}
                                       title={t.removeEmptySlotTitle}
                                       aria-label={t.removeEmptySlotTitle}
-                                      className="absolute right-2 top-2 rounded-md p-1 text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-600 group-hover:text-slate-400"
+                                      className="absolute right-2 top-2 rounded-md p-1 text-slate-400 opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 group-hover/slot:opacity-100 focus-visible:opacity-100"
                                     >
                                       <X className="h-3.5 w-3.5" />
                                     </button>
                                   )}
                                   <span
-                                    className={`flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-2xs ring-1 transition-all ${
+                                    className={`flex h-7 w-7 items-center justify-center rounded-full bg-white ring-1 transition-all ${
                                       isAtCreditCap
-                                        ? "text-slate-300 ring-slate-200/80"
+                                        ? "text-emerald-500 ring-black/[0.06]"
                                         : isOverloadSlot
-                                          ? "text-amber-600 ring-amber-200 group-hover:bg-amber-500 group-hover:text-white group-hover:ring-amber-500"
-                                          : "text-slate-400 ring-slate-200/90 group-hover:bg-[#094183] group-hover:text-white group-hover:ring-[#094183]"
+                                          ? "text-amber-600 ring-amber-200 group-hover/slot:bg-amber-500 group-hover/slot:text-white group-hover/slot:ring-amber-500"
+                                          : "text-slate-400 ring-black/[0.08] group-hover/slot:bg-[#094183] group-hover/slot:text-white group-hover/slot:ring-[#094183]"
                                     }`}
                                   >
                                     {isAtCreditCap ? (
-                                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
                                     ) : (
-                                      <Plus className="h-4 w-4" />
+                                      <Plus className="h-3.5 w-3.5" />
                                     )}
                                   </span>
-                                  <span className="text-xs font-medium">
+                                  <span className="text-[11px] font-medium">
                                     {isAtCreditCap
                                       ? t.creditCapSlotLabel
                                       : isOverloadSlot

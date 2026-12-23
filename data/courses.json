@@ -141,7 +141,7 @@
   },
   {
     "code": "MAST20004",
-    "name": "Probability",
+    "name": "Probability 1: Advanced",
     "credits": 12.5,
     "level": 2,
     "category": "Science",
@@ -295,7 +295,7 @@
   },
   {
     "code": "INFO30005",
-    "name": "Web Information Technologies",
+    "name": "Advanced Interface Prototyping",
     "credits": 12.5,
     "level": 3,
     "category": "Science",
@@ -371,7 +371,7 @@
     "credits": 12.5,
     "level": 2,
     "category": "Breadth",
-    "semesters": ["S1", "S2", "Summer"],
+    "semesters": ["S2"],
     "prerequisites": []
   },
   {
@@ -450,21 +450,6 @@
     }
   },
   {
-    "code": "COMP30020",
-    "name": "Declarative Programming",
-    "credits": 12.5,
-    "level": 3,
-    "category": "Science",
-    "semesters": ["S2"],
-    "prerequisites": {
-      "type": "anyOf",
-      "rules": [
-        { "type": "course", "code": "COMP20007" },
-        { "type": "course", "code": "COMP20003" }
-      ]
-    }
-  },
-  {
     "code": "INFO30006",
     "name": "Information Security and Privacy",
     "credits": 12.5,
@@ -472,22 +457,6 @@
     "category": "Science",
     "semesters": ["S2"],
     "prerequisites": ["COMP10002"]
-  },
-  {
-    "code": "COMP30018",
-    "name": "Knowledge Technologies",
-    "credits": 12.5,
-    "level": 3,
-    "category": "Science",
-    "semesters": ["S2"],
-    "prerequisites": {
-      "type": "anyOf",
-      "rules": [
-        { "type": "course", "code": "COMP20007" },
-        { "type": "course", "code": "COMP20003" },
-        { "type": "course", "code": "COMP20008" }
-      ]
-    }
   },
   {
     "code": "MAST20026",
@@ -511,37 +480,13 @@
     }
   },
   {
-    "code": "MAST20018",
-    "name": "Discrete Maths and Operations Research",
-    "credits": 12.5,
-    "level": 2,
-    "category": "Science",
-    "semesters": ["S2"],
-    "prerequisites": {
-      "type": "anyOf",
-      "rules": [
-        { "type": "course", "code": "MAST10007" },
-        { "type": "course", "code": "MAST10008" }
-      ]
-    }
-  },
-  {
     "code": "MAST30025",
     "name": "Linear Statistical Models",
     "credits": 12.5,
     "level": 3,
     "category": "Science",
-    "semesters": ["S2"],
+    "semesters": ["S1"],
     "prerequisites": ["MAST20004", "MAST20005"]
-  },
-  {
-    "code": "DATA20001",
-    "name": "Data Science",
-    "credits": 12.5,
-    "level": 2,
-    "category": "Science",
-    "semesters": ["S2"],
-    "prerequisites": ["COMP10001"]
   },
   {
     "code": "PSYC10003",

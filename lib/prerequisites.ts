@@ -8,6 +8,8 @@ import type {
 export interface PlannedCourseEntry {
   course: Course;
   semester: SemesterSlot;
+  /** True when the course is explicitly graded below 50 or failed a Hurdle (NH). */
+  failed?: boolean;
 }
 
 export interface PrerequisiteEvalContext {
@@ -16,6 +18,7 @@ export interface PrerequisiteEvalContext {
   allPlanned: PlannedCourseEntry[];
   /** Course codes treated as already satisfied (e.g., high school / prior study / exemption). */
   waivedCodes?: Set<string>;
+  locale?: "en" | "zh";
 }
 
 export interface PrerequisiteFailure {
@@ -185,6 +188,8 @@ export function evaluatePrerequisiteRule(
   rule: PrerequisiteRule,
   context: PrerequisiteEvalContext
 ): PrerequisiteEvalResult {
+  const isZh = context.locale === "zh";
+
   switch (rule.type) {
     case "course": {
       if (context.waivedCodes?.has(rule.code)) {
@@ -199,7 +204,24 @@ export function evaluatePrerequisiteRule(
               kind: "missing",
               rule,
               relatedCourseCodes: [rule.code],
-              message: `Missing prerequisite ${rule.code} (must be completed in an earlier semester).`,
+              message: isZh
+                ? `缺少前置课 ${rule.code}（需在更早学期完成）。`
+                : `Missing prerequisite ${rule.code} (must be completed in an earlier semester).`,
+            },
+          ],
+        };
+      }
+      if (entry.failed) {
+        return {
+          satisfied: false,
+          failures: [
+            {
+              kind: "missing",
+              rule,
+              relatedCourseCodes: [rule.code],
+              message: isZh
+                ? `前置课 ${rule.code} 未及格（${entry.semester.id}），需通过后才能修读本课。`
+                : `Prerequisite ${rule.code} is marked as failed (${entry.semester.label}); it must be passed first.`,
             },
           ],
         };
@@ -212,7 +234,9 @@ export function evaluatePrerequisiteRule(
               kind: "order",
               rule,
               relatedCourseCodes: [rule.code],
-              message: `Prerequisite ${rule.code} is in ${entry.semester.label}; it must be completed strictly earlier than ${context.targetSemester.label}.`,
+              message: isZh
+                ? `前置课 ${rule.code} 排在 ${entry.semester.id}，需早于 ${context.targetSemester.id} 完成。`
+                : `Prerequisite ${rule.code} is in ${entry.semester.label}; it must be completed strictly earlier than ${context.targetSemester.label}.`,
             },
           ],
         };
@@ -222,6 +246,7 @@ export function evaluatePrerequisiteRule(
 
     case "minCredits": {
       const earnedCredits = context.allPlanned.reduce((sum, entry) => {
+        if (entry.failed) return sum;
         if (entry.semester.order >= context.targetSemester.order) return sum;
         if (rule.level !== undefined && entry.course.level !== rule.level) {
           return sum;
@@ -247,7 +272,11 @@ export function evaluatePrerequisiteRule(
             kind: "credits",
             rule,
             relatedCourseCodes: [],
-            message: `Requires ${label} completed in earlier semesters (currently ${earnedCredits}).`,
+            message: isZh
+              ? `需先修满 ${rule.credits} ${
+                  rule.level !== undefined ? `Level ${rule.level} ` : ""
+                }${rule.category ? `${rule.category} ` : ""}学分（当前已完成 ${earnedCredits} 学分）。`
+              : `Requires ${label} completed in earlier semesters (currently ${earnedCredits}).`,
           },
         ],
       };
@@ -292,8 +321,8 @@ export function evaluatePrerequisiteRule(
       if (outOfOrderCodes.length > 0) {
         const placedList = outOfOrderCodes
           .map((code) => {
-            const sem = context.plannedByCode.get(code)?.semester.label;
-            return sem ? `${code} (${sem})` : code;
+            const sem = context.plannedByCode.get(code)?.semester;
+            return sem ? `${code} (${isZh ? sem.id : sem.label})` : code;
           })
           .join(", ");
         return {
@@ -303,7 +332,9 @@ export function evaluatePrerequisiteRule(
               kind: "order",
               rule,
               relatedCourseCodes: allCodes,
-              message: `Requires ${formatted} in an earlier semester (currently planned in ${placedList}).`,
+              message: isZh
+                ? `需在更早学期完成 ${formatted}（当前排在 ${placedList}）。`
+                : `Requires ${formatted} in an earlier semester (currently planned in ${placedList}).`,
             },
           ],
         };
@@ -320,7 +351,9 @@ export function evaluatePrerequisiteRule(
             kind: onlyCreditsFailures ? "credits" : "missing",
             rule,
             relatedCourseCodes: allCodes,
-            message: `Missing prerequisite: ${formatted} (must be completed in an earlier semester).`,
+            message: isZh
+              ? `缺少前置课：${formatted}（需在更早学期通过）。`
+              : `Missing prerequisite: ${formatted} (must be completed in an earlier semester).`,
           },
         ],
       };

@@ -1017,6 +1017,27 @@ export function solveFinalExamFromTotal(
 }
 
 /**
+ * Resolves the WAM-synced score when saving an AssessmentModal breakdown.
+ * Enforces UniMelb's NH (Technical Fail) rule: failing a Hurdle caps the official WAM mark at 49.
+ */
+export function resolveSyncedAssessmentScore(
+  summary: AssessmentSummary,
+  finalMarkOverride: number | null
+): number | undefined {
+  const base =
+    finalMarkOverride !== null
+      ? Math.round(finalMarkOverride)
+      : summary.liveProjectedScore !== null
+        ? Math.round(summary.liveProjectedScore)
+        : undefined;
+  if (base === undefined) return undefined;
+  if (summary.isTechnicalFail) {
+    return Math.min(49, base);
+  }
+  return base;
+}
+
+/**
  * Lightweight parser for UniMelb Handbook Assessment text pasted by the user.
  * Supports common formats like:
  *   "Assignment 1 (15%)"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, X, ArrowRightLeft } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { VALIDATION_RULES } from "@/lib/validator";
@@ -32,6 +32,19 @@ export function ReplacePlaceholderModal({
   const [query, setQuery] = useState("");
   const [matchSlotOnly, setMatchSlotOnly] = useState(true);
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase();
     return catalog.filter((course) => {
@@ -57,11 +70,11 @@ export function ReplacePlaceholderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

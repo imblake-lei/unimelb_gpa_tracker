@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   X,
   Plus,
@@ -23,6 +23,7 @@ import {
   getDefaultAssessmentsForCourse,
   getHandbookAssessmentUrl,
   parseHandbookAssessmentText,
+  resolveSyncedAssessmentScore,
   solveFinalExamFromTotal,
 } from "@/lib/assessments";
 import { getUnimelbGrade } from "@/lib/wam";
@@ -52,6 +53,20 @@ export function AssessmentModal({
   onClose,
 }: AssessmentModalProps) {
   const t = UI_TEXT[locale];
+  const isZh = locale === "zh";
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
   const [items, setItems] = useState<AssessmentItem[]>(() =>
     initialAssessments && initialAssessments.length > 0
       ? initialAssessments.map((item) => ({ ...item }))
@@ -156,7 +171,9 @@ export function AssessmentModal({
     const parsed = parseHandbookAssessmentText(pasteText);
     if (parsed.length === 0) {
       setPasteError(
-        "No assessment weights (%) found. Try lines like 'Assignment 1 (20%)' or 'Final Exam 50% (Hurdle)'."
+        isZh
+          ? "未识别到权重百分比（%）。请粘贴包含类似「Assignment 1 (20%)」或「Final Exam 50% (Hurdle)」的文本。"
+          : "No assessment weights (%) found. Try lines like 'Assignment 1 (20%)' or 'Final Exam 50% (Hurdle)'."
       );
       return;
     }
@@ -223,22 +240,26 @@ export function AssessmentModal({
   const handleSave = () => {
     let syncedScore: number | null | undefined = undefined;
     if (!course.isPassFail && syncToWam) {
-      if (finalMarkOverride !== null) {
-        syncedScore = Math.round(finalMarkOverride);
-      } else if (summary.liveProjectedScore !== null) {
-        syncedScore = Math.round(summary.liveProjectedScore);
-      }
+      syncedScore = resolveSyncedAssessmentScore(summary, finalMarkOverride);
     }
     onSave(items, syncedScore);
   };
 
+  const hasCardScoreMismatch =
+    !course.isPassFail &&
+    initialCourseScore !== null &&
+    initialCourseScore !== undefined &&
+    summary.finalTotalScore !== null &&
+    finalMarkOverride === null &&
+    Math.round(summary.finalTotalScore) !== Math.round(initialCourseScore);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -281,23 +302,53 @@ export function AssessmentModal({
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* NH Technical Fail Alert */}
           {summary.isTechnicalFail && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <div>
                 <p className="font-bold">{t.nhModalTitle}</p>
                 <p className="mt-0.5 text-rose-700">
-                  Even though your weighted total is{" "}
-                  <strong>{summary.finalTotalScore ?? summary.earnedPoints}%</strong>{" "}
-                  (≥ 50%), failed hurdle(s):{" "}
-                  {summary.failedHurdles
-                    .map(
-                      (h) =>
-                        `${h.name} (${h.score}% < ${h.hurdleThreshold ?? 50}%)`
-                    )
-                    .join(", ")}
-                  .
+                  {isZh ? (
+                    <>
+                      尽管加权总分为{" "}
+                      <strong>
+                        {summary.finalTotalScore ?? summary.earnedPoints}%
+                      </strong>{" "}
+                      （≥ 50%），但未达 Hurdle：
+                      {summary.failedHurdles
+                        .map(
+                          (h) =>
+                            `${h.name} (${h.score}% < ${h.hurdleThreshold ?? 50}%)`
+                        )
+                        .join("、")}
+                      。按墨大规则同步 WAM 时最高记 <strong>49</strong> 分。
+                    </>
+                  ) : (
+                    <>
+                      Even though your weighted total is{" "}
+                      <strong>
+                        {summary.finalTotalScore ?? summary.earnedPoints}%
+                      </strong>{" "}
+                      (≥ 50%), failed hurdle(s):{" "}
+                      {summary.failedHurdles
+                        .map(
+                          (h) =>
+                            `${h.name} (${h.score}% < ${h.hurdleThreshold ?? 50}%)`
+                        )
+                        .join(", ")}
+                      . Synced WAM mark will be capped at <strong>49</strong>{" "}
+                      per UniMelb NH policy.
+                    </>
+                  )}
                 </p>
               </div>
+            </div>
+          )}
+
+          {hasCardScoreMismatch && (
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-[11px] font-medium text-amber-800">
+              {isZh
+                ? `提示：卡片上当前总分为 ${Math.round(initialCourseScore!)}，表格加权总分为 ${summary.finalTotalScore?.toFixed(1)}；点击保存后将按表格结果同步。`
+                : `Note: Card score is currently ${Math.round(initialCourseScore!)}, while this breakdown totals ${summary.finalTotalScore?.toFixed(1)}. Saving will sync the breakdown score.`}
             </div>
           )}
 

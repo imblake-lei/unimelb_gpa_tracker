@@ -1,3 +1,4 @@
+import { calculateAssessmentSummary } from "./assessments";
 import {
   evaluatePrerequisiteRule,
   extractPrerequisiteCodes,
@@ -78,6 +79,7 @@ export interface ValidatePlanOptions {
   waivedCourses?: string[];
   /** Course codes whose prerequisite / co-requisite checks are manually waived. */
   waivedPrereqFor?: string[];
+  locale?: "en" | "zh";
 }
 
 export interface SemesterCreditLimits {
@@ -121,6 +123,7 @@ export function validateDegreePlan(
   options: ValidatePlanOptions = {}
 ): ValidationResult {
   const allowOverload = options.allowOverload ?? false;
+  const isZh = options.locale === "zh";
   const waivedCourseSet = new Set(options.waivedCourses ?? []);
   const waivedPrereqForSet = new Set(options.waivedPrereqFor ?? []);
   const courseMap = new Map<string, Course>();
@@ -172,7 +175,18 @@ export function validateDegreePlan(
     const semester = getSemesterById(planned.semesterId);
     if (!course || !semester) continue;
 
-    const entry: PlannedCourseEntry = { course, semester };
+    const assessmentTechnicalFail =
+      planned.assessments && planned.assessments.length > 0
+        ? calculateAssessmentSummary(planned.assessments).isTechnicalFail
+        : false;
+    const isFailed =
+      assessmentTechnicalFail ||
+      (planned.score !== null &&
+        typeof planned.score === "number" &&
+        !Number.isNaN(planned.score) &&
+        planned.score < 50);
+
+    const entry: PlannedCourseEntry = { course, semester, failed: isFailed };
     plannedByCode.set(course.code, entry);
     allPlanned.push(entry);
     creditsBySemester.set(
@@ -212,7 +226,9 @@ export function validateDegreePlan(
         severity: "error",
         scope: "semester",
         semesterId,
-        message: `${semester.label} has ${totalCredits} credits (standard limit is ${standardMax}). Enable Allow Overload (up to ${overloadMax}) or move a course.`,
+        message: isZh
+          ? `${semester.id} 已排 ${totalCredits} 学分（标准上限 ${standardMax}），请在右上角开启 Overload（最高 ${overloadMax}）或移走一门课。`
+          : `${semester.label} has ${totalCredits} credits (standard limit is ${standardMax}). Enable Allow Overload (up to ${overloadMax}) or move a course.`,
       });
     } else if (allowOverload && totalCredits > overloadMax) {
       addIssue({
@@ -221,7 +237,9 @@ export function validateDegreePlan(
         severity: "error",
         scope: "semester",
         semesterId,
-        message: `${semester.label} has ${totalCredits} credits, exceeding the UniMelb overload maximum of ${overloadMax}.`,
+        message: isZh
+          ? `${semester.id} 已排 ${totalCredits} 学分，超出墨大 Overload 上限（${overloadMax} 学分）。`
+          : `${semester.label} has ${totalCredits} credits, exceeding the UniMelb overload maximum of ${overloadMax}.`,
       });
     } else if (allowOverload && totalCredits > standardMax) {
       addIssue({
@@ -230,7 +248,9 @@ export function validateDegreePlan(
         severity: "warning",
         scope: "semester",
         semesterId,
-        message: `Overloading active (${totalCredits} / ${overloadMax} credits; standard limit is ${standardMax}, UniMelb approval required).`,
+        message: isZh
+          ? `已超修 Overload（${totalCredits} / ${overloadMax} 学分，标准上限 ${standardMax}，需学院审批）。`
+          : `Overloading active (${totalCredits} / ${overloadMax} credits; standard limit is ${standardMax}, UniMelb approval required).`,
       });
     }
   }
@@ -252,6 +272,7 @@ export function validateDegreePlan(
         plannedByCode,
         allPlanned,
         waivedCodes: waivedCourseSet,
+        locale: options.locale,
       });
 
       evalResult.failures.forEach((failure, idx) => {
@@ -280,7 +301,7 @@ export function validateDegreePlan(
       for (const coreqCode of course.corequisites ?? []) {
         if (waivedCourseSet.has(coreqCode)) continue;
         const coreqEntry = plannedByCode.get(coreqCode);
-        if (!coreqEntry) {
+        if (!coreqEntry || coreqEntry.failed) {
           addIssue({
             id: `coreq-missing:${course.code}:${coreqCode}`,
             ruleId: "COREQUISITE_MISSING",
@@ -289,7 +310,9 @@ export function validateDegreePlan(
             courseCode: course.code,
             semesterId: semester.id,
             relatedCourseCodes: [coreqCode],
-            message: `Missing co-requisite ${coreqCode} (must be taken in ${semester.label} or an earlier semester).`,
+            message: isZh
+              ? `缺少同修课 ${coreqCode}（需在 ${semester.id} 或更早学期修读）。`
+              : `Missing co-requisite ${coreqCode} (must be taken in ${semester.label} or an earlier semester).`,
           });
         } else if (coreqEntry.semester.order > semester.order) {
           addIssue({
@@ -300,7 +323,9 @@ export function validateDegreePlan(
             courseCode: course.code,
             semesterId: semester.id,
             relatedCourseCodes: [coreqCode],
-            message: `Co-requisite ${coreqCode} is in ${coreqEntry.semester.label}; it must be taken in ${semester.label} or earlier.`,
+            message: isZh
+              ? `同修课 ${coreqCode} 排在 ${coreqEntry.semester.id}，需在 ${semester.id} 或更早修读。`
+              : `Co-requisite ${coreqCode} is in ${coreqEntry.semester.label}; it must be taken in ${semester.label} or earlier.`,
           });
         }
       }
@@ -317,7 +342,9 @@ export function validateDegreePlan(
           courseCode: course.code,
           semesterId: semester.id,
           relatedCourseCodes: [antiCode],
-          message: `Conflicts with ${antiCode} (non-allowed / anti-requisite subject cannot both be credited).`,
+          message: isZh
+            ? `与 ${antiCode} 互斥（两门课不可同时计入学分）。`
+            : `Conflicts with ${antiCode} (non-allowed / anti-requisite subject cannot both be credited).`,
         });
       }
     }
@@ -334,7 +361,9 @@ export function validateDegreePlan(
         scope: "course",
         courseCode: course.code,
         semesterId: semester.id,
-        message: `${course.code} is not typically offered in ${semester.term} (usually offered in ${course.semesters.join(", ")}).`,
+        message: isZh
+          ? `${course.code} 通常不在 ${semester.term} 开课（常规开课：${course.semesters.join(", ")}）。`
+          : `${course.code} is not typically offered in ${semester.term} (usually offered in ${course.semesters.join(", ")}).`,
       });
     }
   }
@@ -349,7 +378,9 @@ export function validateDegreePlan(
       ruleId: "TOTAL_CREDITS_MAX_EXCEEDED",
       severity: "error",
       scope: "degree",
-      message: `Total degree credits (${credits.total}) exceed the UniMelb BSc ${VALIDATION_RULES.TOTAL_MAX_CREDITS}-credit maximum.`,
+      message: isZh
+        ? `总学分（${credits.total}）超出 BSc ${VALIDATION_RULES.TOTAL_MAX_CREDITS} 学分上限。`
+        : `Total degree credits (${credits.total}) exceed the UniMelb BSc ${VALIDATION_RULES.TOTAL_MAX_CREDITS}-credit maximum.`,
     });
   }
 
@@ -360,7 +391,9 @@ export function validateDegreePlan(
       ruleId: "LEVEL1_MAX_EXCEEDED",
       severity: "error",
       scope: "degree",
-      message: `Level 1 total (${credits.level1} credits) exceeds the ${VALIDATION_RULES.LEVEL1_MAX_CREDITS}-credit maximum.`,
+      message: isZh
+        ? `Level 1 学分（${credits.level1}）超出 ${VALIDATION_RULES.LEVEL1_MAX_CREDITS} 学分上限。`
+        : `Level 1 total (${credits.level1} credits) exceeds the ${VALIDATION_RULES.LEVEL1_MAX_CREDITS}-credit maximum.`,
     });
   }
 
@@ -370,7 +403,9 @@ export function validateDegreePlan(
       ruleId: "LEVEL3_MIN_UNMET",
       severity: "warning",
       scope: "degree",
-      message: `Level 3 total (${credits.level3} / ${VALIDATION_RULES.LEVEL3_MIN_CREDITS} credits) has not yet reached the graduation minimum.`,
+      message: isZh
+        ? `Level 3 总学分（${credits.level3} / ${VALIDATION_RULES.LEVEL3_MIN_CREDITS}）尚未达标。`
+        : `Level 3 total (${credits.level3} / ${VALIDATION_RULES.LEVEL3_MIN_CREDITS} credits) has not yet reached the graduation minimum.`,
     });
   }
 
@@ -380,7 +415,9 @@ export function validateDegreePlan(
       ruleId: "LEVEL3_SCIENCE_MIN_UNMET",
       severity: "warning",
       scope: "degree",
-      message: `Level 3 Science total (${credits.level3Science} / ${VALIDATION_RULES.LEVEL3_SCIENCE_MIN_CREDITS} credits) has not yet reached the 50-credit minimum.`,
+      message: isZh
+        ? `Level 3 Science 学分（${credits.level3Science} / ${VALIDATION_RULES.LEVEL3_SCIENCE_MIN_CREDITS}）未满 50 分。`
+        : `Level 3 Science total (${credits.level3Science} / ${VALIDATION_RULES.LEVEL3_SCIENCE_MIN_CREDITS} credits) has not yet reached the 50-credit minimum.`,
     });
   }
 
@@ -391,7 +428,9 @@ export function validateDegreePlan(
       ruleId: "BREADTH_MAX_EXCEEDED",
       severity: "error",
       scope: "degree",
-      message: `Breadth total (${credits.breadth} credits) exceeds the ${VALIDATION_RULES.BREADTH_MAX_CREDITS}-credit maximum.`,
+      message: isZh
+        ? `Breadth 总学分（${credits.breadth}）超出 ${VALIDATION_RULES.BREADTH_MAX_CREDITS} 学分上限。`
+        : `Breadth total (${credits.breadth} credits) exceeds the ${VALIDATION_RULES.BREADTH_MAX_CREDITS}-credit maximum.`,
     });
   } else if (credits.breadth < VALIDATION_RULES.BREADTH_MIN_CREDITS) {
     addIssue({
@@ -399,7 +438,9 @@ export function validateDegreePlan(
       ruleId: "BREADTH_MIN_UNMET",
       severity: "warning",
       scope: "degree",
-      message: `Breadth total (${credits.breadth} / ${VALIDATION_RULES.BREADTH_MIN_CREDITS} credits) is below the 50–75 credit requirement.`,
+      message: isZh
+        ? `Breadth 总学分（${credits.breadth} / ${VALIDATION_RULES.BREADTH_MIN_CREDITS}）低于 50–75 学分要求。`
+        : `Breadth total (${credits.breadth} / ${VALIDATION_RULES.BREADTH_MIN_CREDITS} credits) is below the 50–75 credit requirement.`,
     });
   }
 
@@ -409,7 +450,9 @@ export function validateDegreePlan(
       ruleId: "LEVEL1_BREADTH_MAX_EXCEEDED",
       severity: "error",
       scope: "degree",
-      message: `Level 1 Breadth (${credits.level1Breadth} credits) exceeds the ${VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS}-credit maximum.`,
+      message: isZh
+        ? `Level 1 Breadth 学分（${credits.level1Breadth}）超出 ${VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS} 上限。`
+        : `Level 1 Breadth (${credits.level1Breadth} credits) exceeds the ${VALIDATION_RULES.LEVEL1_BREADTH_MAX_CREDITS}-credit maximum.`,
     });
   }
 
@@ -426,7 +469,9 @@ export function validateDegreePlan(
         severity: "warning",
         scope: "degree",
         relatedCourseCodes: missingCoreCodes,
-        message: `CS Major Core (${coreCodes.length - missingCoreCodes.length}/${coreCodes.length}): still missing ${missingCoreCodes.join(", ")}.`,
+        message: isZh
+          ? `CS Core 必修（${coreCodes.length - missingCoreCodes.length}/${coreCodes.length}）：还差 ${missingCoreCodes.join(", ")}。`
+          : `CS Major Core (${coreCodes.length - missingCoreCodes.length}/${coreCodes.length}): still missing ${missingCoreCodes.join(", ")}.`,
       });
     }
   }

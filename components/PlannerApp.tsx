@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Copy,
   X,
   Pencil,
   Check,
-  Search,
+  CheckCircle2,
+  AlertCircle,
+  Undo2,
 } from "lucide-react";
 import type {
   AssessmentItem,
@@ -59,6 +61,19 @@ interface PlannerAppProps {
 }
 
 const MAX_PLANS = 4;
+const FORECAST_SCENARIO_STORAGE_KEY = "unimelb-bsc-forecast-scenario-v1";
+
+function createPlanId(): string {
+  return `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+}
+
+interface FloatingToast {
+  id: number;
+  type: "success" | "error" | "info";
+  text: string;
+  undoLabel?: string;
+  onUndo?: () => void;
+}
 
 export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [workspace, setWorkspace] = useState<MultiPlanWorkspace>(() =>
@@ -77,14 +92,31 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     useState<boolean>(false);
   const [renamingPlanId, setRenamingPlanId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState<string>("");
-  const [statusNotice, setStatusNotice] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [statusNotice, setStatusNotice] = useState<FloatingToast | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
 
   const t = UI_TEXT[locale];
+  const isZh = locale === "zh";
+
+  const toastSeqRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = (
+    toast: Omit<FloatingToast, "id">,
+    durationMs = 4500
+  ) => {
+    toastSeqRef.current += 1;
+    const id = toastSeqRef.current;
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setStatusNotice({ ...toast, id });
+    toastTimerRef.current = window.setTimeout(() => {
+      setStatusNotice((prev) => (prev && prev.id === id ? null : prev));
+      toastTimerRef.current = null;
+    }, durationMs);
+  };
 
   // Hydrate saved multi-plan workspace & language preference on mount
   useEffect(() => {
@@ -175,8 +207,72 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       setWorkspace(hydrated);
     }
     setLocale(loadLocaleFromStorage());
+    try {
+      const savedScenario = window.localStorage.getItem(
+        FORECAST_SCENARIO_STORAGE_KEY
+      );
+      if (
+        savedScenario === "conservative" ||
+        savedScenario === "balanced" ||
+        savedScenario === "optimistic"
+      ) {
+        setForecastScenario(savedScenario);
+      }
+    } catch {
+      // Ignore storage errors
+    }
     setIsHydrated(true);
   }, []);
+
+  // Persist forecast scenario selection
+  const handleChangeForecastScenario = (next: ForecastScenario) => {
+    setForecastScenario(next);
+    try {
+      window.localStorage.setItem(FORECAST_SCENARIO_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  // Global keyboard shortcut: Cmd/Ctrl + K or "/" opens Course Catalog
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const hasOpenModal =
+        isCustomModalOpen ||
+        replacingItemKey !== null ||
+        editingAssessmentsKey !== null ||
+        isForecastModalOpen;
+      if (hasOpenModal) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsCatalogOpen((v) => !v);
+        return;
+      }
+
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setIsCatalogOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isCustomModalOpen,
+    replacingItemKey,
+    editingAssessmentsKey,
+    isForecastModalOpen,
+  ]);
 
   // Auto-save whenever workspace state changes after hydration
   useEffect(() => {
@@ -277,8 +373,16 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         allowOverload,
         waivedCourses,
         waivedPrereqFor,
+        locale,
       }),
-    [plannedCourses, fullCatalog, allowOverload, waivedCourses, waivedPrereqFor]
+    [
+      plannedCourses,
+      fullCatalog,
+      allowOverload,
+      waivedCourses,
+      waivedPrereqFor,
+      locale,
+    ]
   );
 
   // Quick summary stats per plan tab for side-by-side comparison
@@ -316,13 +420,15 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
   const handleCreatePlan = (duplicateActive: boolean) => {
     if (workspace.plans.length >= MAX_PLANS) {
-      setStatusNotice({
+      showToast({
         type: "error",
-        text: `You can compare up to ${MAX_PLANS} plans at once.`,
+        text: isZh
+          ? `最多同时对比 ${MAX_PLANS} 个方案。`
+          : `You can compare up to ${MAX_PLANS} plans at once.`,
       });
       return;
     }
-    const newId = `plan-${Date.now().toString(36)}`;
+    const newId = createPlanId();
     const newName = duplicateActive
       ? `${activeEntry.name} (Copy)`
       : `Plan ${String.fromCharCode(65 + workspace.plans.length)}`;
@@ -344,7 +450,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     if (
       target &&
       target.plan.plannedCourses.length > 0 &&
-      !window.confirm(`Delete "${target.name}"?`)
+      !window.confirm(
+        isZh
+          ? `确定删除方案「${target.name}」吗？`
+          : `Delete "${target.name}"?`
+      )
     ) {
       return;
     }
@@ -396,30 +506,45 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleToggleOptionalSemester = (semesterId: string) => {
-    updateActivePlan((prev) => {
-      const exists = prev.enabledOptionalSemesters.includes(semesterId);
-      if (exists) {
-        if (selectedSemesterId === semesterId) {
-          setSelectedSemesterId("Y1-S1");
-        }
-        return {
-          ...prev,
-          enabledOptionalSemesters: prev.enabledOptionalSemesters.filter(
-            (id) => id !== semesterId
-          ),
-          plannedCourses: prev.plannedCourses.map((c) =>
-            c.semesterId === semesterId ? { ...c, semesterId: "Y1-S1" } : c
-          ),
-        };
+    const exists = enabledOptionalSemesters.includes(semesterId);
+    if (exists) {
+      const affected = plannedCourses.filter(
+        (c) => c.semesterId === semesterId
+      );
+      const yearMatch = semesterId.match(/^Y(\d)-/);
+      const fallbackSemesterId = yearMatch ? `Y${yearMatch[1]}-S2` : "Y1-S1";
+      if (affected.length > 0) {
+        const confirmed = window.confirm(
+          isZh
+            ? `${semesterId} 内已有 ${affected.length} 门课，移除后它们会自动移至 ${fallbackSemesterId}，确认移除吗？`
+            : `${semesterId} has ${affected.length} course(s). Removing it will move them to ${fallbackSemesterId}. Continue?`
+        );
+        if (!confirmed) return;
       }
-      return {
+      if (selectedSemesterId === semesterId) {
+        setSelectedSemesterId(fallbackSemesterId);
+      }
+      updateActivePlan((prev) => ({
         ...prev,
-        enabledOptionalSemesters: [
-          ...prev.enabledOptionalSemesters,
-          semesterId,
-        ],
-      };
-    });
+        enabledOptionalSemesters: prev.enabledOptionalSemesters.filter(
+          (id) => id !== semesterId
+        ),
+        plannedCourses: prev.plannedCourses.map((c) =>
+          c.semesterId === semesterId
+            ? { ...c, semesterId: fallbackSemesterId }
+            : c
+        ),
+      }));
+      return;
+    }
+
+    updateActivePlan((prev) => ({
+      ...prev,
+      enabledOptionalSemesters: [
+        ...prev.enabledOptionalSemesters,
+        semesterId,
+      ],
+    }));
   };
 
   const handleAddCourse = (
@@ -435,7 +560,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       wamSummary.credits.total + course.credits >
       VALIDATION_RULES.TOTAL_MAX_CREDITS
     ) {
-      setStatusNotice({
+      showToast({
         type: "error",
         text: t.creditCapExceedNotice,
       });
@@ -482,12 +607,54 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleRemoveCourse = (itemKey: string) => {
+    const removedIdx = plannedCourses.findIndex(
+      (p) => getPlannedItemKey(p) === itemKey
+    );
+    const removedItem = removedIdx >= 0 ? plannedCourses[removedIdx] : null;
+    const removedPlanId = activeEntry.id;
+
     updateActivePlan((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.filter(
         (p) => getPlannedItemKey(p) !== itemKey
       ),
     }));
+
+    if (removedItem) {
+      showToast(
+        {
+          type: "info",
+          text: isZh
+            ? `已移除 ${removedItem.courseCode}`
+            : `Removed ${removedItem.courseCode}`,
+          undoLabel: isZh ? "撤销" : "Undo",
+          onUndo: () => {
+            setWorkspace((prev) => ({
+              ...prev,
+              plans: prev.plans.map((entry) => {
+                if (entry.id !== removedPlanId) return entry;
+                const alreadyExists = entry.plan.plannedCourses.some(
+                  (p) => getPlannedItemKey(p) === getPlannedItemKey(removedItem)
+                );
+                if (alreadyExists) return entry;
+                const nextList = [...entry.plan.plannedCourses];
+                const insertAt = Math.min(removedIdx, nextList.length);
+                nextList.splice(insertAt, 0, removedItem);
+                return {
+                  ...entry,
+                  plan: {
+                    ...entry.plan,
+                    plannedCourses: nextList,
+                  },
+                };
+              }),
+            }));
+            setStatusNotice(null);
+          },
+        },
+        6000
+      );
+    }
   };
 
   const handleMoveCourse = (itemKey: string, targetSemesterId: string) => {
@@ -561,7 +728,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       wamSummary.credits.total - oldCourse.credits + newCourse.credits >
         VALIDATION_RULES.TOTAL_MAX_CREDITS
     ) {
-      setStatusNotice({
+      showToast({
         type: "error",
         text: t.creditCapExceedNotice,
       });
@@ -667,7 +834,9 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     if (
       plannedCourses.length > 0 &&
       !window.confirm(
-        `Replace "${activeEntry.name}" with the 300-credit Demo Plan?`
+        isZh
+          ? `确定用 300 学分示例方案覆盖「${activeEntry.name}」吗？`
+          : `Replace "${activeEntry.name}" with the 300-credit Demo Plan?`
       )
     ) {
       return;
@@ -686,7 +855,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     ) {
       return;
     }
-    if (!window.confirm(`Clear all planned courses from "${activeEntry.name}"?`)) {
+    if (
+      !window.confirm(
+        isZh
+          ? `确定清空「${activeEntry.name}」中的所有排课吗？`
+          : `Clear all planned courses from "${activeEntry.name}"?`
+      )
+    ) {
       return;
     }
     updateActivePlan((prev) => ({
@@ -731,11 +906,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setStatusNotice({
+    showToast({
       type: "success",
-      text: `Backup saved (${workspace.plans.length} ${
-        workspace.plans.length === 1 ? "plan" : "plans"
-      }).`,
+      text: isZh
+        ? `已导出 Backup（共 ${workspace.plans.length} 个方案）`
+        : `Backup saved (${workspace.plans.length} ${
+            workspace.plans.length === 1 ? "plan" : "plans"
+          }).`,
     });
   };
 
@@ -745,25 +922,31 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       const raw: unknown = JSON.parse(text);
       const parsed = parseWorkspace(raw);
       if (!parsed) {
-        setStatusNotice({
+        showToast({
           type: "error",
-          text: "Invalid backup file: missing expected degree plan data.",
+          text: isZh
+            ? "备份文件格式无效，缺少有效的排课数据。"
+            : "Invalid backup file: missing expected degree plan data.",
         });
         return;
       }
 
       setWorkspace(parsed);
       setSelectedSemesterId("Y1-S1");
-      setStatusNotice({
+      showToast({
         type: "success",
-        text: `Restored ${parsed.plans.length} ${
-          parsed.plans.length === 1 ? "plan" : "plans"
-        } from ${file.name}.`,
+        text: isZh
+          ? `已从 ${file.name} 恢复 ${parsed.plans.length} 个方案`
+          : `Restored ${parsed.plans.length} ${
+              parsed.plans.length === 1 ? "plan" : "plans"
+            } from ${file.name}.`,
       });
     } catch {
-      setStatusNotice({
+      showToast({
         type: "error",
-        text: "Could not read backup file. Please choose a valid plan backup.",
+        text: isZh
+          ? "无法读取备份文件，请选择有效的 JSON 备份。"
+          : "Could not read backup file. Please choose a valid plan backup.",
       });
     }
   };
@@ -778,7 +961,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     "Year 1 · Sem 1";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F8FB] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F8F8F6] text-slate-900">
       <WamDashboard
         locale={locale}
         onToggleLocale={handleToggleLocale}
@@ -787,15 +970,21 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         onOpenForecastModal={() => setIsForecastModalOpen(true)}
         validation={validation}
         hasPlannedCourses={plannedCourses.length > 0}
+        allowOverload={allowOverload}
+        onToggleAllowOverload={() =>
+          updateActivePlan((prev) => ({
+            ...prev,
+            allowOverload: !prev.allowOverload,
+          }))
+        }
+        onOpenCatalog={() => setIsCatalogOpen(true)}
         onLoadDemoPlan={handleLoadDemoPlan}
         onClearPlan={handleClearPlan}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
-        statusNotice={statusNotice}
-        onDismissNotice={() => setStatusNotice(null)}
       />
 
-      {/* Multi-Plan Tabs & View Mode Toggle Bar */}
+      {/* Quiet Multi-Plan Tabs & Calm Status Indicator Row */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-1.5">
           {workspace.plans.map((entry) => {
@@ -811,8 +1000,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 }}
                 className={`group flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
                   isActive
-                    ? "border-[#094183] bg-white font-semibold text-[#094183] shadow-sm"
-                    : "border-slate-200 bg-white/70 text-slate-600 hover:border-slate-300 hover:bg-white"
+                    ? "border-black/15 bg-white font-semibold text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                    : "border-transparent bg-black/[0.03] text-slate-500 hover:bg-black/[0.05] hover:text-slate-800"
                 }`}
               >
                 {isRenaming ? (
@@ -845,7 +1034,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                   <>
                     <span>{entry.name}</span>
                     {stats && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-500">
+                      <span className="text-[11px] font-normal tabular-nums text-slate-400">
                         {stats.credits} pts
                         {stats.projectedWam !== null
                           ? ` · ${stats.projectedWam.toFixed(1)}`
@@ -860,8 +1049,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                           setRenamingPlanId(entry.id);
                           setRenameDraft(entry.name);
                         }}
-                        title="Rename plan"
-                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        title={isZh ? "重命名方案" : "Rename plan"}
+                        className="rounded p-0.5 text-slate-400 opacity-60 transition-opacity hover:bg-stone-100 hover:text-slate-700 hover:opacity-100"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -873,7 +1062,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                           e.stopPropagation();
                           handleDeletePlan(entry.id);
                         }}
-                        title="Delete plan"
+                        title={isZh ? "删除方案" : "Delete plan"}
                         className="rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       >
                         <X className="h-3 w-3" />
@@ -891,7 +1080,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(true)}
                 title={t.compareCopy}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-white hover:text-[#094183]"
+                className="inline-flex items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900"
               >
                 <Copy className="h-3 w-3" />
                 {t.compareCopy}
@@ -900,7 +1089,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(false)}
                 title={t.newPlan}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white/60 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-black/15 bg-transparent px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
               >
                 <Plus className="h-3 w-3" />
                 {t.newPlan}
@@ -909,17 +1098,15 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           )}
         </div>
 
-        {/* Right Controls: Subject Search Drawer Trigger */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsCatalogOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#094183] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#073266]"
-          >
-            <Search className="h-3.5 w-3.5" />
-            {t.subjectSearch}
-          </button>
-        </div>
+        {/* Calm Status Indicator (only a quiet green dot when everything passes) */}
+        {plannedCourses.length > 0 &&
+          validation.errorCount === 0 &&
+          validation.warningCount === 0 && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {isZh ? "毕业与前置规则均已满足" : "All degree rules satisfied"}
+            </span>
+          )}
       </div>
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 sm:px-6">
@@ -935,12 +1122,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             onSelectSemester={setSelectedSemesterId}
             onOpenCatalogForSemester={handleOpenCatalogForSemester}
             allowOverload={allowOverload}
-            onToggleAllowOverload={() =>
-              updateActivePlan((prev) => ({
-                ...prev,
-                allowOverload: !prev.allowOverload,
-              }))
-            }
             waivedCourses={waivedCourses}
             waivedPrereqFor={waivedPrereqFor}
             totalCredits={wamSummary.credits.total}
@@ -1056,13 +1237,52 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           locale={locale}
           forecast={wamForecast}
           scenario={forecastScenario}
-          onChangeScenario={setForecastScenario}
+          onChangeScenario={handleChangeForecastScenario}
           onApplyPredictionsToBoard={handleApplyForecastToBoard}
           onClose={() => setIsForecastModalOpen(false)}
         />
       )}
 
-      <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
+      {/* Apple-Style Floating Pill Toast (Zero Layout Shift + Undo Support) */}
+      {statusNotice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+          <div
+            role="status"
+            className={`pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium shadow-[0_8px_30px_rgba(15,23,42,0.18)] backdrop-blur-md ${
+              statusNotice.type === "error"
+                ? "bg-rose-600 text-white"
+                : "bg-slate-900/92 text-white"
+            }`}
+          >
+            {statusNotice.type === "error" ? (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            ) : statusNotice.type === "success" ? (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            ) : null}
+            <span>{statusNotice.text}</span>
+            {statusNotice.onUndo && (
+              <button
+                type="button"
+                onClick={statusNotice.onUndo}
+                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/25"
+              >
+                <Undo2 className="h-3 w-3" />
+                {statusNotice.undoLabel ?? "Undo"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              aria-label="Dismiss notification"
+              className="ml-0.5 rounded-full p-0.5 text-white/60 transition-colors hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <footer className="border-t border-black/[0.06] bg-white/70 px-4 py-3 text-center text-[11px] text-slate-400">
         {t.footerDisclaimer}
       </footer>
     </div>

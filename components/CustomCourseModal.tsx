@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Plus } from "lucide-react";
 import type { Course, CourseCategory, CourseLevel, TermType } from "@/lib/types";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
@@ -23,6 +23,20 @@ export function CustomCourseModal({
   onCreateCourse,
 }: CustomCourseModalProps) {
   const t = UI_TEXT[locale];
+  const isZh = locale === "zh";
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [credits, setCredits] = useState("12.5");
@@ -48,23 +62,39 @@ export function CustomCourseModal({
     const parsedCredits = Number(credits);
 
     if (!normalizedCode) {
-      setError("Please enter a course code (e.g. COMP30099).");
+      setError(
+        isZh
+          ? "请输入课程代码（例如 COMP30099）。"
+          : "Please enter a course code (e.g. COMP30099)."
+      );
       return;
     }
     if (existingCodes.has(normalizedCode)) {
-      setError(`Course code ${normalizedCode} already exists in the catalog.`);
+      setError(
+        isZh
+          ? `课程代码 ${normalizedCode} 已存在于课程库中。`
+          : `Course code ${normalizedCode} already exists in the catalog.`
+      );
       return;
     }
     if (!normalizedName) {
-      setError("Please enter a course title.");
+      setError(isZh ? "请输入课程名称。" : "Please enter a course title.");
       return;
     }
     if (Number.isNaN(parsedCredits) || parsedCredits <= 0 || parsedCredits > 100) {
-      setError("Credits must be a positive number (e.g. 12.5 or 25).");
+      setError(
+        isZh
+          ? "学分必须为正数（例如 12.5 或 25）。"
+          : "Credits must be a positive number (e.g. 12.5 or 25)."
+      );
       return;
     }
     if (semesters.length === 0) {
-      setError("Please select at least one offered term.");
+      setError(
+        isZh
+          ? "请至少选择一个开设学期。"
+          : "Please select at least one offered term."
+      );
       return;
     }
 
@@ -101,11 +131,11 @@ export function CustomCourseModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-md rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

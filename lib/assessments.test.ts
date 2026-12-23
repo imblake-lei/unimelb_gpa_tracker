@@ -8,6 +8,7 @@ import {
   getCourseAssessmentMeta,
   getDefaultAssessmentsForCourse,
   parseHandbookAssessmentText,
+  resolveSyncedAssessmentScore,
   solveFinalExamFromTotal,
 } from "./assessments";
 import type { AssessmentItem, Course } from "./types";
@@ -80,6 +81,9 @@ describe("calculateAssessmentSummary", () => {
     expect(summary.isTechnicalFail).toBe(true);
     expect(summary.grade).toBe("NH");
     expect(summary.targets.every((t) => t.status === "impossible")).toBe(true);
+    // UniMelb NH policy: synced WAM score is capped at 49
+    expect(resolveSyncedAssessmentScore(summary, null)).toBe(49);
+    expect(resolveSyncedAssessmentScore(summary, 65)).toBe(49);
   });
 
   it("marks unreachable targets as impossible and already-secured non-hurdle targets as achieved", () => {

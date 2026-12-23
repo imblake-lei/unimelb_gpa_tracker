@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import {
   X,
   TrendingUp,
@@ -61,7 +62,7 @@ function getTrackBadgeClass(track: SubjectTrack): string {
     case "science-other":
       return "bg-sky-50 text-sky-700";
     case "breadth":
-      return "bg-teal-50 text-teal-700";
+      return "bg-stone-100 text-stone-600";
   }
 }
 
@@ -79,6 +80,19 @@ export function WamForecastModal({
   onClose,
 }: WamForecastModalProps) {
   const isZh = locale === "zh";
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
   const projectedGrade = getUnimelbGrade(forecast.projectedWam);
   const actualGrade = getUnimelbGrade(forecast.actualWam);
   const predictedCourses = forecast.courseForecasts.filter(
@@ -124,11 +138,11 @@ export function WamForecastModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -201,7 +215,7 @@ export function WamForecastModal({
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#094183]/25 bg-gradient-to-br from-[#094183]/[0.06] via-white to-sky-50/50 p-3.5">
+            <div className="rounded-xl border border-[#094183]/20 bg-white p-3.5 shadow-[0_1px_2px_rgba(9,65,131,0.04)]">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[#094183]">
                   {isZh ? "模型预测毕业 WAM" : "Modeled Graduation WAM"}

@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   GraduationCap,
   TrendingUp,
   TrendingDown,
-  BookOpen,
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
@@ -13,9 +12,12 @@ import {
   RotateCcw,
   Download,
   Upload,
-  X,
   Target,
   Languages,
+  Search,
+  MoreHorizontal,
+  Gauge,
+  ChevronRight,
 } from "lucide-react";
 import type { WamSummary } from "@/lib/wam";
 import { calculateTargetWamRequired, getUnimelbGrade } from "@/lib/wam";
@@ -31,12 +33,13 @@ interface WamDashboardProps {
   onOpenForecastModal: () => void;
   validation: ValidationResult;
   hasPlannedCourses: boolean;
+  allowOverload: boolean;
+  onToggleAllowOverload: () => void;
+  onOpenCatalog: () => void;
   onLoadDemoPlan: () => void;
   onClearPlan: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
-  statusNotice: { type: "success" | "error"; text: string } | null;
-  onDismissNotice: () => void;
 }
 
 const TARGET_TOTAL_CREDITS = 300;
@@ -48,19 +51,19 @@ function formatWam(value: number | null): string {
 function getGradeBadgeStyle(grade: string | null): string {
   switch (grade) {
     case "H1":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+      return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80";
     case "H2A":
-      return "bg-sky-50 text-sky-700 border-sky-200/80";
+      return "bg-blue-50 text-[#094183] ring-1 ring-blue-200/80";
     case "H2B":
-      return "bg-blue-50 text-blue-700 border-blue-200/80";
+      return "bg-slate-100 text-slate-700 ring-1 ring-slate-200/80";
     case "H3":
-      return "bg-amber-50 text-amber-700 border-amber-200/80";
+      return "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80";
     case "P":
-      return "bg-slate-100 text-slate-700 border-slate-200/80";
+      return "bg-stone-100 text-stone-700 ring-1 ring-stone-200/80";
     case "N":
-      return "bg-rose-50 text-rose-700 border-rose-200/80";
+      return "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80";
     default:
-      return "bg-slate-100 text-slate-500 border-slate-200/80";
+      return "bg-stone-100 text-stone-500 ring-1 ring-stone-200/80";
   }
 }
 
@@ -72,16 +75,39 @@ export function WamDashboard({
   onOpenForecastModal,
   validation,
   hasPlannedCourses,
+  allowOverload,
+  onToggleAllowOverload,
+  onOpenCatalog,
   onLoadDemoPlan,
   onClearPlan,
   onExportJson,
   onImportJson,
-  statusNotice,
-  onDismissNotice,
 }: WamDashboardProps) {
   const t = UI_TEXT[locale];
+  const isZh = locale === "zh";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [targetWamInput, setTargetWamInput] = useState<string>("80");
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
   const {
     actualWam,
     actualGradedCredits,
@@ -109,111 +135,200 @@ export function WamDashboard({
     );
   }, [summary, parsedTargetWam]);
 
+  const hasIssues = validation.errorCount > 0 || validation.warningCount > 0;
+
   return (
-    <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto max-w-[1440px] px-4 py-3.5 sm:px-6">
-        {/* Top Navbar Row: Brand on Left, Grouped Actions on Right */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#094183] to-[#165cb0] text-white shadow-sm shadow-[#094183]/25">
-              <GraduationCap className="h-5 w-5" />
+    <header className="border-b border-black/[0.06] bg-white/85 backdrop-blur-md">
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+        {/* Layer 1: Single-Row Minimalist Top Bar */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#094183] text-white">
+              <GraduationCap className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+            <div className="flex min-w-0 items-baseline gap-2.5">
+              <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900 sm:text-base">
                 {t.appTitle}
               </h1>
-              <p className="text-xs text-slate-500">{t.appSubtitle}</p>
+              <span className="hidden text-xs text-slate-400 xl:inline">
+                Computing &amp; Software Systems
+              </span>
             </div>
           </div>
 
-          {/* Grouped Action Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Primary Plan Controls: Load Demo + Clear */}
-            <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {allowOverload && (
+              <button
+                type="button"
+                onClick={onToggleAllowOverload}
+                title={isZh ? "点击关闭 Overload 超修模式" : "Click to disable Overload mode"}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200/80 transition-colors hover:bg-amber-100/70"
+              >
+                <Gauge className="h-3 w-3" />
+                <span>{isZh ? "Overload 已开" : "Overload On"}</span>
+              </button>
+            )}
+
+            {!hasPlannedCourses && (
               <button
                 type="button"
                 onClick={onLoadDemoPlan}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#073266] active:scale-[0.99]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-stone-50 hover:text-slate-900"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3.5 w-3.5 text-[#094183]" />
                 {t.loadDemo}
               </button>
+            )}
 
-              <button
-                type="button"
-                disabled={!hasPlannedCourses}
-                onClick={onClearPlan}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50/70 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200/90 disabled:hover:bg-white disabled:hover:text-slate-600"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t.clear}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onOpenCatalog}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(9,65,131,0.2)] transition-all hover:bg-[#073266] active:scale-[0.99]"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{t.subjectSearch}</span>
+              <kbd className="ml-1 hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white/85 sm:inline">
+                ⌘K
+              </kbd>
+            </button>
 
-            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
-
-            {/* File Backup / Restore */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onExportJson}
-                title={t.backup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {t.backup}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                title={t.restore}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {t.restore}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    onImportJson(file);
-                  }
-                  e.target.value = "";
-                }}
-              />
-            </div>
-
-            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
-
-            {/* Language Switcher */}
             <button
               type="button"
               onClick={onToggleLocale}
               title="Switch Language / 切换中英文"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#094183]/30 hover:bg-[#094183]/5 hover:text-[#094183]"
+              className="inline-flex items-center gap-1 rounded-lg border border-black/[0.08] bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-stone-50 hover:text-slate-900"
             >
-              <Languages className="h-3.5 w-3.5 text-[#094183]" />
+              <Languages className="h-3.5 w-3.5 text-slate-400" />
               {locale === "en" ? "中文" : "EN"}
             </button>
+
+            {/* Minimalist More Menu (Overload, Backup, Restore, Demo, Clear) */}
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((v) => !v)}
+                aria-label={isZh ? "更多操作" : "More actions"}
+                aria-expanded={isMenuOpen}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                  isMenuOpen
+                    ? "border-black/15 bg-stone-100 text-slate-900"
+                    : "border-black/[0.08] bg-white text-slate-500 hover:bg-stone-50 hover:text-slate-900"
+                }`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+
+              {isMenuOpen && (
+                <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-black/[0.08] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)] backdrop-blur-md">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allowOverload}
+                    onClick={() => {
+                      onToggleAllowOverload();
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-stone-100/80"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Gauge className="h-3.5 w-3.5 text-slate-400" />
+                      {t.allowOverload}
+                    </span>
+                    <span
+                      className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                        allowOverload ? "bg-[#094183]" : "bg-stone-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                          allowOverload ? "translate-x-3.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </span>
+                  </button>
+
+                  <div className="my-1 h-px bg-black/[0.06]" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onExportJson();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-stone-100/80"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-400" />
+                    {t.backup}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-stone-100/80"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-slate-400" />
+                    {t.restore}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onLoadDemoPlan();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-stone-100/80"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-slate-400" />
+                    {t.loadDemo}
+                  </button>
+
+                  <div className="my-1 h-px bg-black/[0.06]" />
+
+                  <button
+                    type="button"
+                    disabled={!hasPlannedCourses}
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onClearPlan();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t.clear}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  onImportJson(file);
+                }
+                e.target.value = "";
+              }}
+            />
           </div>
         </div>
 
-        {/* 4-Column Bento KPI Grid (Actual WAM, Projected WAM, Credits, Target WAM Goal) */}
+        {/* Layer 2: 4-Column Apple/Anthropic Minimalist KPI Bento */}
         <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Actual WAM */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.025)]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-[11px] font-medium text-slate-500">
                 {t.actualWam}
               </span>
               {actualGrade && (
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getGradeBadgeStyle(
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getGradeBadgeStyle(
                     actualGrade
                   )}`}
                 >
@@ -221,11 +336,11 @@ export function WamDashboard({
                 </span>
               )}
             </div>
-            <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight tabular-nums text-slate-900">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-slate-900">
                 {formatWam(actualWam)}
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] tabular-nums text-slate-400">
                 {actualGradedCredits} {t.ptsGraded}
               </span>
             </div>
@@ -247,26 +362,25 @@ export function WamDashboard({
                 onOpenForecastModal();
               }
             }}
-            className={`flex flex-col justify-between rounded-xl border border-[#094183]/20 bg-gradient-to-br from-[#094183]/[0.05] via-white to-sky-50/40 px-4 py-3 shadow-[0_1px_2px_rgba(9,65,131,0.05)] transition-all ${
+            className={`group flex flex-col justify-between rounded-2xl border border-[#094183]/18 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(9,65,131,0.04)] transition-all ${
               forecast.actualWam !== null
-                ? "cursor-pointer hover:border-[#094183]/45 hover:shadow-sm"
+                ? "cursor-pointer hover:border-[#094183]/40 hover:shadow-[0_4px_12px_rgba(9,65,131,0.08)]"
                 : ""
             }`}
           >
             <div className="flex items-center justify-between gap-1.5">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#094183]">
-                <TrendingUp className="h-3.5 w-3.5" />
+              <span className="text-[11px] font-medium text-[#094183]">
                 {t.projectedWam}
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 {forecast.hasModelPredictions &&
                   forecast.deltaFromActual !== null &&
                   Math.abs(forecast.deltaFromActual) >= 0.05 && (
                     <span
-                      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                         forecast.deltaFromActual > 0
-                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
-                          : "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-rose-50 text-rose-700"
                       }`}
                     >
                       {forecast.deltaFromActual > 0 ? (
@@ -280,7 +394,7 @@ export function WamDashboard({
                   )}
                 {projectedGrade && (
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getGradeBadgeStyle(
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getGradeBadgeStyle(
                       projectedGrade
                     )}`}
                   >
@@ -289,93 +403,90 @@ export function WamDashboard({
                 )}
               </div>
             </div>
-            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <div className="mt-2 flex items-baseline justify-between gap-2">
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight tabular-nums text-[#094183]">
+                <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[#094183]">
                   {formatWam(displayedProjectedWam)}
                 </span>
                 {forecast.hasModelPredictions &&
                 forecast.rangeLow !== null &&
                 forecast.rangeHigh !== null ? (
-                  <span className="text-[11px] tabular-nums text-slate-500">
-                    {t.forecastRangePrefix} {forecast.rangeLow.toFixed(1)}–
-                    {forecast.rangeHigh.toFixed(1)}
+                  <span className="text-[11px] tabular-nums text-slate-400">
+                    {forecast.rangeLow.toFixed(1)}–{forecast.rangeHigh.toFixed(1)}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] tabular-nums text-slate-400">
                     {projectedGradedCredits} {t.ptsTotal}
                   </span>
                 )}
               </div>
               {forecast.actualWam !== null && (
-                <span className="shrink-0 text-[10px] font-semibold text-[#094183]/80 underline decoration-[#094183]/30 underline-offset-2">
-                  {t.forecastDetailsBtn}
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-slate-400 transition-colors group-hover:text-[#094183]">
+                  {isZh ? "详情" : "Details"}
+                  <ChevronRight className="h-3 w-3" />
                 </span>
               )}
             </div>
           </div>
 
           {/* Credit Progress */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.025)]">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                <BookOpen className="h-3.5 w-3.5 text-slate-400" />
+              <span className="text-[11px] font-medium text-slate-500">
                 {t.totalCredits}
               </span>
               <span
-                className={`text-xs font-bold tabular-nums ${
+                className={`text-xs font-semibold tabular-nums ${
                   credits.total > TARGET_TOTAL_CREDITS
                     ? "text-rose-600"
                     : credits.total === TARGET_TOTAL_CREDITS
                       ? "text-emerald-700"
-                      : "text-slate-800"
+                      : "text-slate-900"
                 }`}
               >
-                {credits.total}{" "}
+                {credits.total}
                 <span className="font-normal text-slate-400">
+                  {" "}
                   / {TARGET_TOTAL_CREDITS}
                 </span>
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   credits.total > TARGET_TOTAL_CREDITS
                     ? "bg-rose-500"
                     : credits.total === TARGET_TOTAL_CREDITS
-                      ? "bg-gradient-to-r from-emerald-500 to-emerald-600"
-                      : "bg-gradient-to-r from-[#094183] to-[#2563eb]"
+                      ? "bg-emerald-600"
+                      : "bg-[#094183]"
                 }`}
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-medium text-slate-600">
-              <span className="rounded-md bg-blue-100/85 px-1.5 py-0.5 font-semibold text-[#094183]">
-                Sci {credits.science}
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] tabular-nums text-slate-500">
+              <span>
+                <span className="font-semibold text-[#094183]">Sci</span>{" "}
+                {credits.science}
               </span>
-              <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">
-                Brd {credits.breadth}
+              <span>
+                <span className="font-semibold text-stone-600">Brd</span>{" "}
+                {credits.breadth}
               </span>
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5">
-                L1 {credits.level1}
-              </span>
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5">
-                L2 {credits.level2}
-              </span>
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5">
-                L3 {credits.level3}
+              <span className="text-slate-300">·</span>
+              <span className="text-slate-400">
+                L1 {credits.level1} / L2 {credits.level2} / L3 {credits.level3}
               </span>
             </div>
           </div>
 
           {/* Target WAM Reverse Calculator Card */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.025)]">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                <Target className="h-3.5 w-3.5 text-[#094183]" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                <Target className="h-3 w-3 text-slate-400" />
                 {t.targetWamGoal.replace(/[:：]$/, "")}
               </span>
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100/90 p-0.5">
+              <div className="flex items-center gap-0.5 rounded-lg bg-stone-100/90 p-0.5">
                 {["75", "80", "85"].map((val) => (
                   <button
                     key={val}
@@ -383,7 +494,7 @@ export function WamDashboard({
                     onClick={() => setTargetWamInput(val)}
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-all ${
                       targetWamInput === val
-                        ? "bg-white text-[#094183] shadow-xs"
+                        ? "bg-white text-[#094183] shadow-2xs"
                         : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
@@ -398,123 +509,78 @@ export function WamDashboard({
                   aria-label="Target graduation WAM"
                   value={targetWamInput}
                   onChange={(e) => setTargetWamInput(e.target.value)}
-                  className="w-11 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-[#094183] focus:border-[#094183] focus:outline-none"
+                  className="w-10 rounded-md border border-black/[0.08] bg-white px-1 py-0.5 text-center text-[11px] font-semibold tabular-nums text-[#094183] focus:border-[#094183] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="mt-2 text-xs">
+            <div className="mt-2">
               {targetWamResult ? (
                 targetWamResult.status === "achieved" ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
                     {t.goalReached}
                   </span>
                 ) : targetWamResult.status === "impossible" ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
                     {t.unreachable} ({targetWamResult.requiredAverage?.toFixed(1)})
                   </span>
                 ) : (
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-slate-500">
-                      {t.needAvg}{" "}
-                      <strong className="text-base font-bold tabular-nums text-[#094183]">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[11px] text-slate-500">
+                        {t.needAvg}
+                      </span>
+                      <span className="text-xl font-semibold leading-none tracking-tight tabular-nums text-slate-900">
                         {targetWamResult.requiredAverage?.toFixed(1)}
-                      </strong>{" "}
-                      <span className="text-[11px]">{t.avgUnit}</span>
-                    </span>
+                      </span>
+                    </div>
                     <span className="truncate text-[11px] tabular-nums text-slate-400">
                       {targetWamResult.remainingCredits} {t.ptsUnit}
                     </span>
                   </div>
                 )
               ) : (
-                <span className="text-[11px] text-slate-400">—</span>
+                <span className="text-xs text-slate-400">—</span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Import/Export status notice */}
-        {statusNotice && (
-          <div
-            className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
-              statusNotice.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-rose-200 bg-rose-50 text-rose-800"
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              {statusNotice.type === "success" ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              )}
-              {statusNotice.text}
-            </span>
-            <button
-              type="button"
-              onClick={onDismissNotice}
-              aria-label="Dismiss message"
-              className="rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Validation Status Strip */}
-        {hasPlannedCourses && (
-          <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {validation.errorCount === 0 && validation.warningCount === 0 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {t.allRulesSatisfied}
-                </span>
-              ) : (
-                <>
-                  {validation.errorCount > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
-                      <AlertCircle className="h-3.5 w-3.5" />
-                      {validation.errorCount}{" "}
-                      {validation.errorCount === 1
-                        ? t.errorSingular
-                        : t.errorPlural}
-                    </span>
-                  )}
-                  {validation.warningCount > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                      {validation.warningCount}{" "}
-                      {validation.warningCount === 1
-                        ? t.warningSingular
-                        : t.warningPlural}
-                    </span>
-                  )}
-                </>
-              )}
-
-              {/* Degree-level issues inline chips */}
-              {validation.degreeIssues.map((issue) => (
-                <span
-                  key={issue.id}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                    issue.severity === "error"
-                      ? "border-rose-200 bg-rose-50 text-rose-700"
-                      : "border-amber-200 bg-amber-50 text-amber-800"
-                  }`}
-                >
-                  {issue.severity === "error" ? (
-                    <AlertCircle className="h-3 w-3 shrink-0" />
-                  ) : (
-                    <AlertTriangle className="h-3 w-3 shrink-0" />
-                  )}
-                  {issue.message}
-                </span>
-              ))}
-            </div>
+        {/* Calm UI Validation Strip — ONLY shown when there are actual errors or warnings */}
+        {hasPlannedCourses && hasIssues && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
+            {validation.errorCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200/80">
+                <AlertCircle className="h-3 w-3" />
+                {validation.errorCount}{" "}
+                {validation.errorCount === 1
+                  ? t.errorSingular
+                  : t.errorPlural}
+              </span>
+            )}
+            {validation.warningCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/80">
+                <AlertTriangle className="h-3 w-3" />
+                {validation.warningCount}{" "}
+                {validation.warningCount === 1
+                  ? t.warningSingular
+                  : t.warningPlural}
+              </span>
+            )}
+            {validation.degreeIssues.map((issue) => (
+              <span
+                key={issue.id}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                  issue.severity === "error"
+                    ? "bg-rose-50/80 text-rose-700 ring-1 ring-rose-200/60"
+                    : "bg-amber-50/80 text-amber-800 ring-1 ring-amber-200/60"
+                }`}
+              >
+                {issue.message}
+              </span>
+            ))}
           </div>
         )}
       </div>

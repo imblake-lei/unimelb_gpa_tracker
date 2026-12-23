@@ -731,4 +731,24 @@ describe("V3.1 complex prerequisites (Boolean AST), co-requisites & anti-requisi
       )
     ).toBe(true);
   });
+
+  it("blocks downstream prerequisites when a prerequisite course is failed (< 50) and supports zh locale messages", () => {
+    const failedPlan: PlannedCourse[] = [
+      { courseCode: "COMP10001", semesterId: "Y1-S1", score: 42, gradeStatus: "actual" },
+      { courseCode: "COMP10002", semesterId: "Y1-S2", score: null, gradeStatus: "actual" },
+    ];
+    const enRes = validateDegreePlan(failedPlan, catalog);
+    expect(
+      enRes.courseIssues["COMP10002"]?.some(
+        (i) => i.ruleId === "PREREQUISITE_MISSING" && i.message.includes("failed")
+      )
+    ).toBe(true);
+
+    const zhRes = validateDegreePlan(failedPlan, catalog, { locale: "zh" });
+    expect(
+      zhRes.courseIssues["COMP10002"]?.some(
+        (i) => i.ruleId === "PREREQUISITE_MISSING" && i.message.includes("未及格")
+      )
+    ).toBe(true);
+  });
 });
