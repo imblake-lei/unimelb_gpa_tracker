@@ -146,6 +146,7 @@
     "level": 2,
     "category": "Science",
     "semesters": ["S1", "S2"],
+    "antirequisites": ["MAST20006"],
     "prerequisites": {
       "type": "anyOf",
       "rules": [
@@ -161,13 +162,48 @@
     }
   },
   {
+    "code": "MAST20006",
+    "name": "Probability 1",
+    "credits": 12.5,
+    "level": 2,
+    "category": "Science",
+    "semesters": ["S1", "S2"],
+    "antirequisites": ["MAST20004"],
+    "prerequisites": {
+      "type": "allOf",
+      "rules": [
+        {
+          "type": "anyOf",
+          "rules": [
+            { "type": "course", "code": "MAST10006" },
+            { "type": "course", "code": "MAST10009" }
+          ]
+        },
+        {
+          "type": "anyOf",
+          "rules": [
+            { "type": "course", "code": "MAST10007" },
+            { "type": "course", "code": "MAST10008" },
+            { "type": "course", "code": "MAST10010" }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "code": "MAST20005",
     "name": "Statistics",
     "credits": 12.5,
     "level": 2,
     "category": "Science",
     "semesters": ["S2", "Summer"],
-    "prerequisites": ["MAST20004"]
+    "prerequisites": {
+      "type": "anyOf",
+      "rules": [
+        { "type": "course", "code": "MAST20004" },
+        { "type": "course", "code": "MAST20006" }
+      ]
+    }
   },
   {
     "code": "MAST20009",
@@ -277,6 +313,7 @@
           "type": "anyOf",
           "rules": [
             { "type": "course", "code": "MAST20004" },
+            { "type": "course", "code": "MAST20006" },
             { "type": "course", "code": "MAST20005" }
           ]
         }
@@ -486,7 +523,19 @@
     "level": 3,
     "category": "Science",
     "semesters": ["S1"],
-    "prerequisites": ["MAST20004", "MAST20005"]
+    "prerequisites": {
+      "type": "allOf",
+      "rules": [
+        {
+          "type": "anyOf",
+          "rules": [
+            { "type": "course", "code": "MAST20004" },
+            { "type": "course", "code": "MAST20006" }
+          ]
+        },
+        { "type": "course", "code": "MAST20005" }
+      ]
+    }
   },
   {
     "code": "PSYC10003",

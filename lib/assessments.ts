@@ -238,6 +238,11 @@ export const DEFAULT_COURSE_ASSESSMENTS: Record<
     { name: "Computer Lab Test (45m)", weight: 15 },
     { name: "Final Exam (3h)", weight: 65, isFinalExam: true },
   ],
+  MAST20006: [
+    { name: "Written Assignments (5)", weight: 20 },
+    { name: "Computer Lab Test (45m, R)", weight: 10 },
+    { name: "Final Exam (3h)", weight: 70, isFinalExam: true },
+  ],
   MAST20005: [
     { name: "Written Assignments (3; Summer: 2)", weight: 20 },
     { name: "Computer Lab Test (45m)", weight: 10 },
@@ -489,6 +494,11 @@ export const COURSE_ASSESSMENT_META: Record<string, CourseAssessmentMeta> = {
     handbookYear: "2027",
     hurdleNoteEn: "2027 verified redesign (renamed Probability 1: Advanced): In-class engagement 10% + Assignments 10% + Lab Test 15% + Final Exam 65%. No standalone exam hurdle listed.",
     hurdleNoteZh: "2027 核对新版（更名 Probability 1: Advanced）：课堂参与 10% + 作业 10% + 上机测试 15% + 期末 65%；无独立 Hurdle，总评 ≥ 50% 通过。",
+  },
+  MAST20006: {
+    handbookYear: "2026",
+    hurdleNoteEn: "Verified 2026 (2027 assessment page not yet indexed — renamed Probability 1 in 2027): 5 Written Assignments 20% + 45m R Lab Test 10% + 3h Final Exam 70%. No standalone exam hurdle listed.",
+    hurdleNoteZh: "已核对 2026（2027 更名 Probability 1，评估页暂未被收录，建议点右上角复核）：5 份作业 20% + 45 分钟 R 上机测试 10% + 3 小时期末 70%；无独立 Hurdle，总评 ≥ 50% 通过。",
   },
   MAST20005: {
     handbookYear: "2027",
