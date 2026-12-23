@@ -14,7 +14,6 @@ import {
   ExternalLink,
   BookOpen,
   RotateCcw,
-  ArrowRightLeft,
 } from "lucide-react";
 import {
   calculateAssessmentSummary,
@@ -58,26 +57,28 @@ export function AssessmentModal({
       ? initialAssessments.map((item) => ({ ...item }))
       : getDefaultAssessmentsForCourse(course.code)
   );
-  const [finalMarkInput, setFinalMarkInput] = useState<string>(() => {
-    if (
-      initialCourseScore === null ||
-      initialCourseScore === undefined ||
-      Number.isNaN(initialCourseScore)
-    ) {
-      return "";
+  const [finalMarkOverride, setFinalMarkOverride] = useState<number | null>(
+    () => {
+      if (
+        initialCourseScore === null ||
+        initialCourseScore === undefined ||
+        Number.isNaN(initialCourseScore)
+      ) {
+        return null;
+      }
+      const seedItems =
+        initialAssessments && initialAssessments.length > 0
+          ? initialAssessments
+          : getDefaultAssessmentsForCourse(course.code);
+      const seedExam = findFinalExamItem(seedItems);
+      if (!seedExam || seedExam.score === null) {
+        return initialCourseScore;
+      }
+      return null;
     }
-    const seedItems =
-      initialAssessments && initialAssessments.length > 0
-        ? initialAssessments
-        : getDefaultAssessmentsForCourse(course.code);
-    const seedExam = findFinalExamItem(seedItems);
-    // Pre-fill Final Subject Mark when card already has a score and Final Exam isn't individually filled
-    if (!seedExam || seedExam.score === null) {
-      return String(initialCourseScore);
-    }
-    return "";
-  });
-  const [examEstDraft, setExamEstDraft] = useState<string | null>(null);
+  );
+  const [totalDraft, setTotalDraft] = useState<string | null>(null);
+  const [autoFilledExamId, setAutoFilledExamId] = useState<string | null>(null);
   const [syncToWam, setSyncToWam] = useState(true);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -87,18 +88,12 @@ export function AssessmentModal({
 
   const summary = useMemo(() => calculateAssessmentSummary(items), [items]);
   const finalExamItem = useMemo(() => findFinalExamItem(items), [items]);
-  const parsedFinalMark = useMemo(() => {
-    if (finalMarkInput.trim() === "") return null;
-    const n = Number(finalMarkInput);
-    if (Number.isNaN(n) || n < 0 || n > 100) return null;
-    return n;
-  }, [finalMarkInput]);
   const reverseResult = useMemo(
     () =>
-      parsedFinalMark !== null
-        ? solveFinalExamFromTotal(items, parsedFinalMark)
+      finalMarkOverride !== null
+        ? solveFinalExamFromTotal(items, finalMarkOverride)
         : null,
-    [items, parsedFinalMark]
+    [items, finalMarkOverride]
   );
   const courseMeta = useMemo(
     () => getCourseAssessmentMeta(course.code),
@@ -152,6 +147,9 @@ export function AssessmentModal({
     setItems(getDefaultAssessmentsForCourse(course.code));
     setRawDrafts({});
     setMaxDrafts({});
+    setFinalMarkOverride(null);
+    setTotalDraft(null);
+    setAutoFilledExamId(null);
   };
 
   const handleParsePaste = () => {
@@ -165,91 +163,68 @@ export function AssessmentModal({
     setItems(parsed);
     setRawDrafts({});
     setMaxDrafts({});
+    setFinalMarkOverride(null);
+    setTotalDraft(null);
+    setAutoFilledExamId(null);
     setPasteError(null);
     setShowPasteBox(false);
     setPasteText("");
   };
 
-  const handleFinalMarkChange = (raw: string) => {
-    setFinalMarkInput(raw);
-    setExamEstDraft(null);
-    // When entering a Final Subject Mark to back-calculate Final Exam, clear any manual Final Exam score
-    // so the implied Final Exam readout updates cleanly without conflicting with a stale estimate.
-    if (raw.trim() !== "" && finalExamItem && finalExamItem.score !== null) {
-      updateItem(finalExamItem.id, { score: null, rawScore: null });
-      setRawDrafts((prev) => {
-        if (!(finalExamItem.id in prev)) return prev;
-        const next = { ...prev };
-        delete next[finalExamItem.id];
-        return next;
-      });
-    }
-  };
-
-  const handleExamEstChange = (raw: string) => {
-    setExamEstDraft(raw);
-    if (!finalExamItem) return;
-    setFinalMarkInput("");
-    const effectiveMax =
-      finalExamItem.maxScore && finalExamItem.maxScore > 0
-        ? finalExamItem.maxScore
-        : 100;
+  const handleSubjectTotalChange = (raw: string) => {
+    setTotalDraft(raw);
     if (raw.trim() === "") {
-      updateItem(finalExamItem.id, { score: null, rawScore: null });
-      setRawDrafts((prev) => {
-        if (!(finalExamItem.id in prev)) return prev;
-        const next = { ...prev };
-        delete next[finalExamItem.id];
-        return next;
-      });
+      setFinalMarkOverride(null);
+      if (autoFilledExamId) {
+        updateItem(autoFilledExamId, { score: null, rawScore: null });
+        setRawDrafts((prev) => {
+          if (!(autoFilledExamId in prev)) return prev;
+          const next = { ...prev };
+          delete next[autoFilledExamId];
+          return next;
+        });
+        setAutoFilledExamId(null);
+      }
       return;
     }
-    const pct = Number(raw);
-    if (!Number.isNaN(pct) && pct >= 0 && pct <= 100) {
-      const scaledRaw =
-        Math.round(((pct / 100) * effectiveMax) * 100) / 100;
-      updateItem(finalExamItem.id, {
-        score: pct,
-        rawScore: scaledRaw,
-        maxScore: effectiveMax,
-      });
+
+    const total = Number(raw);
+    if (Number.isNaN(total) || total < 0 || total > 100) return;
+
+    setFinalMarkOverride(total);
+    const solved = solveFinalExamFromTotal(items, total);
+
+    // Automatically fill Final Exam row when all non-exam items are graded and the implied score is in 0-100%
+    if (solved && solved.mode === "final-exam" && solved.targetItemId) {
+      const targetId = solved.targetItemId;
+      if (solved.isReachable) {
+        const pct = Math.max(0, Math.min(100, solved.impliedPercent));
+        const scaledRaw =
+          Math.round(((pct / 100) * solved.maxScore) * 100) / 100;
+        updateItem(targetId, {
+          score: pct,
+          rawScore: scaledRaw,
+          maxScore: solved.maxScore,
+        });
+        setAutoFilledExamId(targetId);
+      } else {
+        updateItem(targetId, { score: null, rawScore: null });
+        setAutoFilledExamId(null);
+      }
       setRawDrafts((prev) => {
-        if (!(finalExamItem.id in prev)) return prev;
+        if (!(targetId in prev)) return prev;
         const next = { ...prev };
-        delete next[finalExamItem.id];
+        delete next[targetId];
         return next;
       });
     }
-  };
-
-  const handleApplyImpliedToExam = () => {
-    if (!finalExamItem || !reverseResult || !reverseResult.isReachable) return;
-    const effectiveMax =
-      finalExamItem.maxScore && finalExamItem.maxScore > 0
-        ? finalExamItem.maxScore
-        : 100;
-    const pct = Math.max(0, Math.min(100, reverseResult.impliedPercent));
-    const scaledRaw = Math.round(((pct / 100) * effectiveMax) * 100) / 100;
-    updateItem(finalExamItem.id, {
-      score: pct,
-      rawScore: scaledRaw,
-      maxScore: effectiveMax,
-    });
-    setFinalMarkInput("");
-    setExamEstDraft(null);
-    setRawDrafts((prev) => {
-      if (!(finalExamItem.id in prev)) return prev;
-      const next = { ...prev };
-      delete next[finalExamItem.id];
-      return next;
-    });
   };
 
   const handleSave = () => {
     let syncedScore: number | null | undefined = undefined;
     if (syncToWam) {
-      if (parsedFinalMark !== null) {
-        syncedScore = Math.round(parsedFinalMark);
+      if (finalMarkOverride !== null) {
+        syncedScore = Math.round(finalMarkOverride);
       } else if (summary.liveProjectedScore !== null) {
         syncedScore = Math.round(summary.liveProjectedScore);
       }
@@ -406,220 +381,6 @@ export function AssessmentModal({
                 </div>
               </div>
             ))}
-          </div>
-
-          {/* Bidirectional Final Subject Mark <-> Final Exam Simulator */}
-          <div className="rounded-xl border border-slate-200/90 bg-gradient-to-r from-[#094183]/[0.03] via-white to-violet-50/40 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <ArrowRightLeft className="h-3.5 w-3.5 text-[#094183]" />
-                {t.twoWaySimTitle}
-              </span>
-              {parsedFinalMark !== null && (
-                <button
-                  type="button"
-                  onClick={() => setFinalMarkInput("")}
-                  className="text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-700"
-                >
-                  {t.clear}
-                </button>
-              )}
-            </div>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {t.twoWaySimHint}
-            </p>
-
-            <div className="mt-2.5 grid grid-cols-1 items-start gap-2.5 sm:grid-cols-[1fr_auto_1fr]">
-              {/* Left: Final Subject Mark (Official / Target / Predicted) */}
-              <div className="rounded-lg border border-slate-200/90 bg-white px-3 py-2">
-                <div className="flex items-center justify-between gap-1.5">
-                  <label
-                    htmlFor="sim-final-subject-mark"
-                    className="text-[11px] font-semibold text-slate-600"
-                  >
-                    {t.finalSubjectMarkLabel}
-                  </label>
-                  {(() => {
-                    const displayMark =
-                      parsedFinalMark !== null
-                        ? parsedFinalMark
-                        : summary.finalTotalScore;
-                    const displayGrade =
-                      parsedFinalMark !== null
-                        ? getUnimelbGrade(parsedFinalMark)
-                        : summary.grade;
-                    if (displayMark === null) return null;
-                    return (
-                      <div className="flex items-center gap-1">
-                        {parsedFinalMark === null &&
-                          summary.finalTotalScore !== null && (
-                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                              {t.predictedBadge}
-                            </span>
-                          )}
-                        {displayGrade && (
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              displayGrade === "NH" || displayGrade === "N"
-                                ? "bg-rose-600 text-white"
-                                : "bg-[#094183] text-white"
-                            }`}
-                          >
-                            {displayGrade}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className="mt-1.5 flex items-center gap-1.5">
-                  <input
-                    id="sim-final-subject-mark"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="any"
-                    placeholder={
-                      summary.finalTotalScore !== null
-                        ? String(summary.finalTotalScore)
-                        : "e.g. 82"
-                    }
-                    value={
-                      finalMarkInput !== ""
-                        ? finalMarkInput
-                        : summary.finalTotalScore !== null
-                          ? String(summary.finalTotalScore)
-                          : ""
-                    }
-                    onChange={(e) => handleFinalMarkChange(e.target.value)}
-                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-bold tabular-nums text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
-                  />
-                  <span className="shrink-0 text-xs font-medium text-slate-400">
-                    / 100
-                  </span>
-                </div>
-              </div>
-
-              <div className="hidden h-full items-center justify-center pt-5 text-slate-300 sm:flex">
-                <ArrowRightLeft className="h-4 w-4" />
-              </div>
-
-              {/* Right: Final Exam (Estimated or Implied from Final Mark) */}
-              <div className="rounded-lg border border-slate-200/90 bg-white px-3 py-2">
-                <div className="flex items-center justify-between gap-1.5">
-                  <label
-                    htmlFor="sim-final-exam-est"
-                    className="text-[11px] font-semibold text-slate-600"
-                  >
-                    {finalExamItem
-                      ? `${t.finalExamEstLabel}`
-                      : t.remainingAvgLabel}
-                  </label>
-                  {reverseResult && (
-                    <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
-                      {t.impliedBadge}
-                    </span>
-                  )}
-                </div>
-
-                {finalExamItem ? (
-                  <>
-                    <div className="mt-1.5 flex items-center gap-1.5">
-                      <input
-                        id="sim-final-exam-est"
-                        type="number"
-                        min={0}
-                        max={100}
-                        step="any"
-                        placeholder={
-                          reverseResult
-                            ? `${reverseResult.impliedPercent}%`
-                            : "e.g. 75"
-                        }
-                        value={
-                          examEstDraft !== null
-                            ? examEstDraft
-                            : finalExamItem.score !== null
-                              ? String(Number(finalExamItem.score.toFixed(1)))
-                              : ""
-                        }
-                        onChange={(e) => handleExamEstChange(e.target.value)}
-                        onBlur={() => setExamEstDraft(null)}
-                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-bold tabular-nums text-[#094183] placeholder:font-semibold placeholder:text-violet-600 focus:border-[#094183] focus:outline-none"
-                      />
-                      <span className="shrink-0 text-xs font-medium text-slate-400">
-                        %
-                      </span>
-                    </div>
-
-                    {reverseResult && (
-                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`font-bold tabular-nums ${
-                              !reverseResult.isReachable ||
-                              reverseResult.wouldFailHurdle
-                                ? "text-rose-600"
-                                : "text-violet-700"
-                            }`}
-                          >
-                            {reverseResult.mode === "final-exam"
-                              ? `${reverseResult.impliedPercent}%`
-                              : `${reverseResult.impliedPercent}% (${reverseResult.weight}%)`}
-                          </span>
-                          {reverseResult.mode === "final-exam" &&
-                            reverseResult.maxScore !== 100 &&
-                            reverseResult.isReachable && (
-                              <span className="tabular-nums text-slate-500">
-                                ≈ {reverseResult.impliedRawMark} /{" "}
-                                {reverseResult.maxScore}
-                              </span>
-                            )}
-                          {!reverseResult.isReachable ? (
-                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
-                              {t.outOfRangeHint}
-                            </span>
-                          ) : reverseResult.wouldFailHurdle ? (
-                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
-                              {t.belowHurdleHint} ({reverseResult.hurdleThreshold}%)
-                            </span>
-                          ) : null}
-                        </div>
-                        {reverseResult.mode === "final-exam" &&
-                          reverseResult.isReachable && (
-                            <button
-                              type="button"
-                              onClick={handleApplyImpliedToExam}
-                              className="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 transition-colors hover:bg-violet-100"
-                            >
-                              {t.applyToExamBtn}
-                            </button>
-                          )}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="mt-1.5 flex min-h-[34px] items-center text-xs">
-                    {reverseResult ? (
-                      <span
-                        className={`font-bold tabular-nums ${
-                          !reverseResult.isReachable
-                            ? "text-rose-600"
-                            : "text-violet-700"
-                        }`}
-                      >
-                        {reverseResult.impliedPercent}%{" "}
-                        <span className="font-normal text-slate-500">
-                          ({reverseResult.weight}%)
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">—</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
 
           {/* Official Handbook Hurdle Summary Note */}
@@ -787,9 +548,10 @@ export function AssessmentModal({
                               ...prev,
                               [item.id]: raw,
                             }));
-                            if (finalExamItem && item.id === finalExamItem.id) {
-                              setFinalMarkInput("");
-                              setExamEstDraft(null);
+                            setFinalMarkOverride(null);
+                            setTotalDraft(null);
+                            if (autoFilledExamId === item.id) {
+                              setAutoFilledExamId(null);
                             }
                             if (raw.trim() === "") {
                               updateItem(item.id, {
@@ -890,10 +652,14 @@ export function AssessmentModal({
                             className={`ml-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                               hurdleFailed
                                 ? "bg-rose-100 text-rose-700"
-                                : "bg-slate-100 text-slate-600"
+                                : autoFilledExamId === item.id
+                                  ? "bg-violet-100 text-violet-700"
+                                  : "bg-slate-100 text-slate-600"
                             }`}
                           >
-                            {Number(item.score.toFixed(1))}%
+                            {autoFilledExamId === item.id
+                              ? `${t.autoFilledBadge} ${Number(item.score.toFixed(1))}%`
+                              : `${Number(item.score.toFixed(1))}%`}
                           </span>
                         )}
                       </div>
@@ -955,6 +721,107 @@ export function AssessmentModal({
                   );
                 })}
               </div>
+
+              {/* Inline Editable Subject Total Row (right below Final Exam) */}
+              {(() => {
+                const computedTotal = summary.finalTotalScore;
+                const displayTotalValue =
+                  totalDraft !== null
+                    ? totalDraft
+                    : finalMarkOverride !== null
+                      ? String(finalMarkOverride)
+                      : computedTotal !== null
+                        ? String(computedTotal)
+                        : "";
+                const effectiveTotalNum =
+                  finalMarkOverride !== null
+                    ? finalMarkOverride
+                    : computedTotal;
+                const effectiveGrade =
+                  summary.grade && finalMarkOverride === null
+                    ? summary.grade
+                    : effectiveTotalNum !== null
+                      ? summary.isTechnicalFail
+                        ? "NH"
+                        : getUnimelbGrade(effectiveTotalNum)
+                      : null;
+
+                return (
+                  <div className="grid grid-cols-[minmax(0,1.55fr)_64px_minmax(185px,1.45fr)_138px_28px] items-center gap-2 border-t border-slate-200 bg-[#094183]/[0.035] px-3 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-900">
+                        {t.subjectTotalRowLabel}
+                      </span>
+                      {effectiveGrade && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            effectiveGrade === "NH" || effectiveGrade === "N"
+                              ? "bg-rose-600 text-white"
+                              : "bg-[#094183] text-white"
+                          }`}
+                        >
+                          {effectiveGrade}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className={`text-xs font-bold tabular-nums ${
+                        summary.isWeightValid
+                          ? "text-emerald-700"
+                          : "text-amber-700"
+                      }`}
+                    >
+                      {summary.totalWeight}%
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="any"
+                        aria-label={t.subjectTotalRowLabel}
+                        placeholder={t.subjectTotalPlaceholder}
+                        value={displayTotalValue}
+                        onChange={(e) =>
+                          handleSubjectTotalChange(e.target.value)
+                        }
+                        onBlur={() => setTotalDraft(null)}
+                        className="w-20 rounded-md border border-[#094183]/35 bg-white px-2 py-1 text-xs font-bold tabular-nums text-[#094183] placeholder:font-normal placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
+                      />
+                      <span className="text-xs font-medium text-slate-400">
+                        / 100
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 text-[10px] leading-tight">
+                      {reverseResult && !reverseResult.isReachable ? (
+                        <span className="font-semibold text-rose-600">
+                          {t.outOfRangeHint} ({reverseResult.impliedPercent}%)
+                        </span>
+                      ) : reverseResult && reverseResult.wouldFailHurdle ? (
+                        <span className="font-semibold text-rose-600">
+                          {t.belowHurdleHint} ({reverseResult.impliedPercent}% &lt;{" "}
+                          {reverseResult.hurdleThreshold}%)
+                        </span>
+                      ) : reverseResult && reverseResult.mode === "remaining" ? (
+                        <span className="font-medium text-violet-700 tabular-nums">
+                          {locale === "zh"
+                            ? `剩余 ${reverseResult.weight}% 需均分 ${reverseResult.impliedPercent}%`
+                            : `Need ${reverseResult.impliedPercent}% on remaining ${reverseResult.weight}%`}
+                        </span>
+                      ) : finalExamItem ? (
+                        <span className="text-slate-400">
+                          {locale === "zh"
+                            ? "填总分自动补齐 Final"
+                            : "Auto-fills Final Exam"}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2">
                 <div className="flex flex-wrap items-center gap-1.5">
