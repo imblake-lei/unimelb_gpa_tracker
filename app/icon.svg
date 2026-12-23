@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="m3_bg" cx="72%" cy="20%" r="88%">
+      <stop offset="0%" stop-color="#154D94"/>
+      <stop offset="52%" stop-color="#082752"/>
+      <stop offset="100%" stop-color="#041126"/>
+    </radialGradient>
+    <linearGradient id="m3_b1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="m3_b2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#BFDBFE" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="m3_b3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="m3_arc" x1="20" y1="74" x2="106" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C89F52"/>
+      <stop offset="55%" stop-color="#F6E0AD"/>
+      <stop offset="100%" stop-color="#FFF8E1"/>
+    </linearGradient>
+    <filter id="m3_glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4.5" flood-color="#F6E0AD" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- Base Squircle -->
+  <rect width="128" height="128" rx="30" fill="url(#m3_bg)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="28.5" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="1.5"/>
+
+  <!-- Subtle Architectural Grid Line (Planner Horizon) -->
+  <line x1="20" y1="102" x2="108" y2="102" stroke="#93C5FD" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- 3 Bold Liquid-Glass Year Columns (Year 1 -> Year 2 -> Year 3) -->
+  <rect x="24" y="68" width="21" height="30" rx="7" fill="url(#m3_b1)" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.3"/>
+  <rect x="53.5" y="50" width="21" height="48" rx="7" fill="url(#m3_b2)" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="1.3"/>
+  <rect x="83" y="30" width="21" height="68" rx="7" fill="url(#m3_b3)" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="1.4"/>
+
+  <!-- Sweeping Golden Wing / WAM Trajectory Arc -->
+  <g filter="url(#m3_glow)">
+    <path d="M22 58C44 54 68 42 96 20" stroke="url(#m3_arc)" stroke-width="5.2" stroke-linecap="round"/>
+    <circle cx="96" cy="20" r="5.5" fill="#FFF8E1"/>
+  </g>
+</svg>
