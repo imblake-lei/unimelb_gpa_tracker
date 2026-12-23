@@ -961,12 +961,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     "Year 1 · Sem 1";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F6] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F7F6F3] text-slate-900">
       <WamDashboard
         locale={locale}
         onToggleLocale={handleToggleLocale}
         summary={wamSummary}
         forecast={wamForecast}
+        plannedCourses={plannedCourses}
+        courseMap={courseMap}
         onOpenForecastModal={() => setIsForecastModalOpen(true)}
         validation={validation}
         hasPlannedCourses={plannedCourses.length > 0}
