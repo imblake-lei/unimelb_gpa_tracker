@@ -1,5 +1,7 @@
 # UniMelb BSc (CS) Course & WAM Planner
 
+**Live App**: [https://imblake-lei.github.io/unimelb_gpa_tracker/](https://imblake-lei.github.io/unimelb_gpa_tracker/)
+
 A minimalist, interactive degree planner, prerequisite validator, Assessment/Hurdle (`NH`) simulator, and multi-factor Graduation WAM forecaster built specifically for the University of Melbourne **Bachelor of Science (Computing and Software Systems)**.
 
 > **Disclaimer**: Built-in course offerings, prerequisites, and assessment templates are for planning reference only — always verify against the official [UniMelb Handbook](https://handbook.unimelb.edu.au/).
@@ -75,6 +77,8 @@ npm run build         # Production build check
 npm run sync:handbook -- --year=2027 --dry-run
 ```
 
-## Deploying to Vercel
+## Deployment
 
-This app is 100% client-side/static with zero backend dependencies — import the GitHub repository in [Vercel](https://vercel.com), keep the default Next.js build settings (`npm run build`), and deploy.
+This app is 100% client-side/static with zero backend dependencies:
+- **GitHub Pages (Live)**: Automatically built and deployed via `.github/workflows/deploy-pages.yml` on every push to `main` → [https://imblake-lei.github.io/unimelb_gpa_tracker/](https://imblake-lei.github.io/unimelb_gpa_tracker/).
+- **Vercel**: Also compatible out of the box — import the GitHub repository in [Vercel](https://vercel.com) with the default Next.js build settings (`npm run build`).
