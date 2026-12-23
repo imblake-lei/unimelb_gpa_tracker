@@ -428,6 +428,31 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     }));
   };
 
+  const handleSwapCourses = (sourceItemKey: string, targetItemKey: string) => {
+    if (sourceItemKey === targetItemKey) return;
+    updateActivePlan((prev) => {
+      const sourceIdx = prev.plannedCourses.findIndex(
+        (p) => getPlannedItemKey(p) === sourceItemKey
+      );
+      const targetIdx = prev.plannedCourses.findIndex(
+        (p) => getPlannedItemKey(p) === targetItemKey
+      );
+      if (sourceIdx === -1 || targetIdx === -1) return prev;
+
+      const next = [...prev.plannedCourses];
+      const sourceItem = next[sourceIdx];
+      const targetItem = next[targetIdx];
+
+      next[sourceIdx] = { ...targetItem, semesterId: sourceItem.semesterId };
+      next[targetIdx] = { ...sourceItem, semesterId: targetItem.semesterId };
+
+      return {
+        ...prev,
+        plannedCourses: next,
+      };
+    });
+  };
+
   const handleUpdateScore = (itemKey: string, score: number | null) => {
     updateActivePlan((prev) => ({
       ...prev,
@@ -865,6 +890,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               validation={validation}
               onRemoveCourse={handleRemoveCourse}
               onMoveCourse={handleMoveCourse}
+              onSwapCourses={handleSwapCourses}
               onAddCourse={handleAddCourse}
               onUpdateScore={handleUpdateScore}
               onUpdateGradeStatus={handleUpdateGradeStatus}

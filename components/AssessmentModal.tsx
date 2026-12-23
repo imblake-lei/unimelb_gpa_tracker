@@ -11,12 +11,16 @@ import {
   CheckCircle2,
   ClipboardPaste,
   ShieldAlert,
+  ExternalLink,
+  BookOpen,
 } from "lucide-react";
 import {
   ASSESSMENT_PRESETS,
   calculateAssessmentSummary,
   createAssessmentsFromPreset,
+  getCourseAssessmentMeta,
   getDefaultAssessmentsForCourse,
+  getHandbookAssessmentUrl,
   parseHandbookAssessmentText,
   type AssessmentPresetId,
 } from "@/lib/assessments";
@@ -55,6 +59,14 @@ export function AssessmentModal({
   const [pasteError, setPasteError] = useState<string | null>(null);
 
   const summary = useMemo(() => calculateAssessmentSummary(items), [items]);
+  const courseMeta = useMemo(
+    () => getCourseAssessmentMeta(course.code),
+    [course.code]
+  );
+  const handbookUrl = useMemo(
+    () => getHandbookAssessmentUrl(course.code),
+    [course.code]
+  );
 
   const updateItem = (
     id: string,
@@ -136,14 +148,27 @@ export function AssessmentModal({
               {semesterLabel} · {t.assessmentSubtitle}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!course.isPlaceholder && (
+              <a
+                href={handbookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#094183]/25 bg-[#094183]/5 px-2.5 py-1.5 text-[11px] font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15"
+              >
+                <ExternalLink className="h-3 w-3" />
+                {t.openHandbookBtn}
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}
@@ -251,6 +276,33 @@ export function AssessmentModal({
               </div>
             ))}
           </div>
+
+          {/* Official Handbook Hurdle Summary Note */}
+          {courseMeta && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#094183]/20 bg-[#094183]/[0.035] px-3.5 py-2.5 text-xs text-slate-700">
+              <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#094183]" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#094183]">
+                    {t.handbookRuleLabel}
+                  </span>
+                  <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200/80">
+                    {courseMeta.handbookYear}
+                  </span>
+                  {courseMeta.isPassFail && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      {t.passFailBadge}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                  {locale === "zh"
+                    ? courseMeta.hurdleNoteZh
+                    : courseMeta.hurdleNoteEn}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Presets & Paste Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">

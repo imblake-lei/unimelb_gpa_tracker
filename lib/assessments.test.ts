@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import coursesData from "../data/courses.json";
 import {
+  DEFAULT_COURSE_ASSESSMENTS,
   calculateAssessmentSummary,
   createAssessmentsFromPreset,
+  getCourseAssessmentMeta,
   getDefaultAssessmentsForCourse,
   parseHandbookAssessmentText,
 } from "./assessments";
-import type { AssessmentItem } from "./types";
+import type { AssessmentItem, Course } from "./types";
 
 describe("calculateAssessmentSummary", () => {
   it("calculates locked-in points, current average, and reverse-calculates final exam targets", () => {
@@ -122,6 +125,15 @@ describe("calculateAssessmentSummary", () => {
 
     const mast10006 = getDefaultAssessmentsForCourse("MAST10006");
     expect(mast10006.find((i) => i.isFinalExam)?.weight).toBe(80);
+
+    // Every built-in course in data/courses.json has a verified 100%-weight default template & meta
+    const builtInCourses = coursesData as Course[];
+    for (const course of builtInCourses) {
+      expect(DEFAULT_COURSE_ASSESSMENTS[course.code]).toBeDefined();
+      expect(getCourseAssessmentMeta(course.code)).not.toBeNull();
+      const items = getDefaultAssessmentsForCourse(course.code);
+      expect(calculateAssessmentSummary(items).isWeightValid).toBe(true);
+    }
   });
 });
 

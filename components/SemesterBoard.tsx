@@ -71,6 +71,7 @@ interface SemesterBoardProps {
   validation: ValidationResult;
   onRemoveCourse: (itemKey: string) => void;
   onMoveCourse: (itemKey: string, targetSemesterId: string) => void;
+  onSwapCourses: (sourceItemKey: string, targetItemKey: string) => void;
   onAddCourse: (courseCode: string, semesterId: string) => void;
   onUpdateScore: (itemKey: string, score: number | null) => void;
   onUpdateGradeStatus: (itemKey: string, status: GradeStatus) => void;
@@ -131,6 +132,7 @@ export function SemesterBoard({
   validation,
   onRemoveCourse,
   onMoveCourse,
+  onSwapCourses,
   onAddCourse,
   onUpdateScore,
   onUpdateGradeStatus,
@@ -141,6 +143,8 @@ export function SemesterBoard({
   const [dragOverSemesterId, setDragOverSemesterId] = useState<string | null>(
     null
   );
+  const [draggedItemKey, setDraggedItemKey] = useState<string | null>(null);
+  const [dragOverItemKey, setDragOverItemKey] = useState<string | null>(null);
   const [collapsedYears, setCollapsedYears] = useState<Set<number>>(
     () => new Set()
   );
@@ -450,6 +454,8 @@ export function SemesterBoard({
                         onDrop={(e) => {
                           e.preventDefault();
                           setDragOverSemesterId(null);
+                          setDraggedItemKey(null);
+                          setDragOverItemKey(null);
                           const movedItemKey = e.dataTransfer.getData(
                             "application/x-unimelb-planned"
                           );
@@ -651,17 +657,75 @@ export function SemesterBoard({
                                 "border-dashed border-slate-300 bg-slate-50/60 hover:border-[#094183]/50 hover:bg-white";
                             }
 
+                            const isDraggingThis = draggedItemKey === itemKey;
+                            const isSwapTarget =
+                              dragOverItemKey === itemKey &&
+                              draggedItemKey !== null &&
+                              draggedItemKey !== itemKey;
+
+                            if (isSwapTarget) {
+                              cardRingClass =
+                                "border-[#094183] bg-[#094183]/[0.05] ring-2 ring-[#094183]/50 shadow-md";
+                            }
+
                             return (
                               <div
                                 key={itemKey}
                                 draggable
                                 onDragStart={(e) => {
                                   e.stopPropagation();
+                                  setDraggedItemKey(itemKey);
                                   e.dataTransfer.setData(
                                     "application/x-unimelb-planned",
                                     itemKey
                                   );
                                   e.dataTransfer.effectAllowed = "move";
+                                }}
+                                onDragEnd={() => {
+                                  setDraggedItemKey(null);
+                                  setDragOverItemKey(null);
+                                  setDragOverSemesterId(null);
+                                }}
+                                onDragOver={(e) => {
+                                  if (
+                                    draggedItemKey &&
+                                    draggedItemKey !== itemKey
+                                  ) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    e.dataTransfer.dropEffect = "move";
+                                    if (dragOverItemKey !== itemKey) {
+                                      setDragOverItemKey(itemKey);
+                                    }
+                                    if (dragOverSemesterId !== null) {
+                                      setDragOverSemesterId(null);
+                                    }
+                                  }
+                                }}
+                                onDragLeave={(e) => {
+                                  if (
+                                    !e.currentTarget.contains(
+                                      e.relatedTarget as Node | null
+                                    )
+                                  ) {
+                                    setDragOverItemKey((prev) =>
+                                      prev === itemKey ? null : prev
+                                    );
+                                  }
+                                }}
+                                onDrop={(e) => {
+                                  const movedItemKey =
+                                    e.dataTransfer.getData(
+                                      "application/x-unimelb-planned"
+                                    ) || draggedItemKey;
+                                  if (movedItemKey && movedItemKey !== itemKey) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setDraggedItemKey(null);
+                                    setDragOverItemKey(null);
+                                    setDragOverSemesterId(null);
+                                    onSwapCourses(movedItemKey, itemKey);
+                                  }
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -671,13 +735,25 @@ export function SemesterBoard({
                                 }}
                                 title={
                                   isPlaceholder
-                                    ? "Drag to move semester, or click Replace"
-                                    : "Drag to move semester, or click to highlight dependency chain"
+                                    ? "Drag to move or drop onto another card to swap, or click Replace"
+                                    : "Drag to move or drop onto another card to swap, or click to highlight dependency chain"
                                 }
-                                className={`flex min-h-[168px] cursor-grab flex-col overflow-hidden rounded-xl border transition-all active:cursor-grabbing ${cardRingClass} ${
-                                  isDimmed ? "opacity-40 hover:opacity-85" : ""
+                                className={`relative flex min-h-[168px] cursor-grab flex-col overflow-hidden rounded-xl border transition-all active:cursor-grabbing ${cardRingClass} ${
+                                  isDraggingThis
+                                    ? "scale-[0.98] opacity-50"
+                                    : isDimmed
+                                      ? "opacity-40 hover:opacity-85"
+                                      : ""
                                 }`}
                               >
+                                {isSwapTarget && (
+                                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#094183]/[0.08] backdrop-blur-[0.5px]">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#094183] px-3 py-1 text-xs font-semibold text-white shadow-md">
+                                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                                      {t.dropToSwap}
+                                    </span>
+                                  </div>
+                                )}
                                 {/* Card Colored Top Header Band */}
                                 <div
                                   className={`flex items-center justify-between gap-1.5 px-3 py-1.5 ${topBandClass}`}
