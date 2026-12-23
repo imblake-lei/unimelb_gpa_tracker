@@ -867,10 +867,6 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
               selectedSemesterId={selectedSemesterId}
               onSelectSemester={setSelectedSemesterId}
               onOpenCatalogForSemester={handleOpenCatalogForSemester}
-              selectedCourseCode={selectedCourseCode}
-              dependencyChain={dependencyChain}
-              onToggleSelectCourse={handleToggleSelectCourse}
-              onClearSelectedCourse={() => setSelectedCourseCode(null)}
               allowOverload={allowOverload}
               onToggleAllowOverload={() =>
                 updateActivePlan((prev) => ({

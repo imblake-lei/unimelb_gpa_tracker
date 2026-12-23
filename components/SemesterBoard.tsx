@@ -9,7 +9,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Gauge,
-  GitBranch,
   X,
   ArrowRightLeft,
   ShieldCheck,
@@ -29,13 +28,11 @@ import type {
 } from "@/lib/types";
 import { getPlannedItemKey } from "@/lib/types";
 import { calculateAssessmentSummary } from "@/lib/assessments";
-import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { getUnimelbGrade } from "@/lib/wam";
 import { OPTIONAL_SEMESTERS } from "@/lib/semesters";
 import {
   VALIDATION_RULES,
   getSemesterCreditLimits,
-  type CourseDependencyChain,
   type ValidationResult,
 } from "@/lib/validator";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
@@ -50,10 +47,6 @@ interface SemesterBoardProps {
   selectedSemesterId: string;
   onSelectSemester: (semesterId: string) => void;
   onOpenCatalogForSemester: (semesterId: string) => void;
-  selectedCourseCode: string | null;
-  dependencyChain: CourseDependencyChain | null;
-  onToggleSelectCourse: (courseCode: string) => void;
-  onClearSelectedCourse: () => void;
   allowOverload: boolean;
   onToggleAllowOverload: () => void;
   waivedCourses: string[];
@@ -114,10 +107,6 @@ export function SemesterBoard({
   selectedSemesterId,
   onSelectSemester,
   onOpenCatalogForSemester,
-  selectedCourseCode,
-  dependencyChain,
-  onToggleSelectCourse,
-  onClearSelectedCourse,
   allowOverload,
   onToggleAllowOverload,
   waivedCourses,
@@ -151,16 +140,6 @@ export function SemesterBoard({
 
   const enabledSet = new Set(enabledOptionalSemesters);
   const isAtCreditCap = totalCredits >= VALIDATION_RULES.TOTAL_MAX_CREDITS;
-  const prereqSet = new Set(dependencyChain?.allPrerequisites ?? []);
-  const unlockSet = new Set(dependencyChain?.allUnlocks ?? []);
-  const coreqSet = new Set(dependencyChain?.corequisites ?? []);
-  const antireqSet = new Set(dependencyChain?.antirequisites ?? []);
-  const selectedCourse = selectedCourseCode
-    ? courseMap.get(selectedCourseCode)
-    : undefined;
-  const selectedPrereqText = selectedCourse
-    ? formatPrerequisiteRule(selectedCourse.prerequisites)
-    : "";
 
   const toggleYearCollapse = (year: number) => {
     setCollapsedYears((prev) => {
@@ -277,60 +256,6 @@ export function SemesterBoard({
               </button>
             </span>
           ))}
-        </div>
-      )}
-
-      {/* Dependency Chain Highlight Legend (visible when a course card is selected) */}
-      {selectedCourseCode && dependencyChain && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#094183]/25 bg-[#094183]/[0.04] px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#094183]">
-              <GitBranch className="h-3.5 w-3.5" />
-              {selectedCourseCode}
-              {selectedCourse ? ` · ${selectedCourse.name}` : ""}
-            </span>
-
-            <span className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800">
-              <span className="h-2 w-2 rounded-full bg-violet-500" />
-              {t.prereqLabel}{" "}
-              {selectedPrereqText
-                ? selectedPrereqText
-                : dependencyChain.allPrerequisites.length > 0
-                  ? dependencyChain.allPrerequisites.join(", ")
-                  : t.none}
-            </span>
-
-            {dependencyChain.corequisites.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
-                <span className="h-2 w-2 rounded-full bg-sky-500" />
-                {t.coreqLabel} {dependencyChain.corequisites.join(", ")}
-              </span>
-            )}
-
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {t.unlocksLabel}{" "}
-              {dependencyChain.allUnlocks.length > 0
-                ? dependencyChain.allUnlocks.join(", ")
-                : t.none}
-            </span>
-
-            {dependencyChain.antirequisites.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
-                <span className="h-2 w-2 rounded-full bg-rose-500" />
-                {t.cannotCombine} {dependencyChain.antirequisites.join(", ")}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onClearSelectedCourse}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100"
-          >
-            <X className="h-3 w-3" />
-            {t.clearSelection}
-          </button>
         </div>
       )}
 
@@ -589,27 +514,6 @@ export function SemesterBoard({
                               (i) => i.severity === "warning"
                             );
 
-                            const isSelectedCard =
-                              !isPlaceholder &&
-                              selectedCourseCode === course.code;
-                            const isCoreqCard =
-                              !isPlaceholder && coreqSet.has(course.code);
-                            const isAntireqCard =
-                              !isPlaceholder && antireqSet.has(course.code);
-                            const isPrereqCard =
-                              !isPlaceholder &&
-                              !isCoreqCard &&
-                              prereqSet.has(course.code);
-                            const isUnlockCard =
-                              !isPlaceholder && unlockSet.has(course.code);
-                            const isDimmed =
-                              selectedCourseCode !== null &&
-                              !isSelectedCard &&
-                              !isPrereqCard &&
-                              !isCoreqCard &&
-                              !isAntireqCard &&
-                              !isUnlockCard;
-
                             // Top band styling (official planner card anatomy, refined UniMelb palette)
                             let topBandClass =
                               "bg-[#094183]/[0.08] text-[#094183]";
@@ -631,22 +535,7 @@ export function SemesterBoard({
 
                             let cardRingClass =
                               "border-slate-200/90 bg-white hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
-                            if (isSelectedCard) {
-                              cardRingClass =
-                                "border-[#094183] bg-white ring-2 ring-[#094183]/30 shadow-sm";
-                            } else if (isAntireqCard) {
-                              cardRingClass =
-                                "border-rose-400 bg-rose-50/40 ring-2 ring-rose-300/70";
-                            } else if (isCoreqCard) {
-                              cardRingClass =
-                                "border-sky-400 bg-sky-50/40 ring-2 ring-sky-300/70";
-                            } else if (isPrereqCard) {
-                              cardRingClass =
-                                "border-violet-400 bg-violet-50/40 ring-2 ring-violet-300/70";
-                            } else if (isUnlockCard) {
-                              cardRingClass =
-                                "border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-300/70";
-                            } else if (hasCardError || isTechnicalFail) {
+                            if (hasCardError || isTechnicalFail) {
                               cardRingClass =
                                 "border-rose-300 bg-white ring-1 ring-rose-200";
                             } else if (hasCardWarning) {
@@ -729,21 +618,16 @@ export function SemesterBoard({
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (!isPlaceholder) {
-                                    onToggleSelectCourse(course.code);
-                                  }
                                 }}
                                 title={
                                   isPlaceholder
                                     ? "Drag to move or drop onto another card to swap, or click Replace"
-                                    : "Drag to move or drop onto another card to swap, or click to highlight dependency chain"
+                                    : "Drag to move or drop onto another card to swap"
                                 }
                                 className={`relative flex min-h-[168px] cursor-grab flex-col overflow-hidden rounded-xl border transition-all active:cursor-grabbing ${cardRingClass} ${
                                   isDraggingThis
                                     ? "scale-[0.98] opacity-50"
-                                    : isDimmed
-                                      ? "opacity-40 hover:opacity-85"
-                                      : ""
+                                    : ""
                                 }`}
                               >
                                 {isSwapTarget && (
@@ -763,31 +647,6 @@ export function SemesterBoard({
                                     <span className="truncate text-[10px] font-bold tracking-wider">
                                       {topBandLabel}
                                     </span>
-                                    {isSelectedCard && (
-                                      <span className="rounded-full bg-[#094183] px-1.5 py-0.2 text-[9px] font-semibold text-white">
-                                        {t.selectedBadge}
-                                      </span>
-                                    )}
-                                    {isAntireqCard && (
-                                      <span className="rounded-full bg-rose-600 px-1.5 py-0.2 text-[9px] font-semibold text-white">
-                                        {t.conflictBadge}
-                                      </span>
-                                    )}
-                                    {isCoreqCard && (
-                                      <span className="rounded-full bg-sky-600 px-1.5 py-0.2 text-[9px] font-semibold text-white">
-                                        {t.coreqBadge}
-                                      </span>
-                                    )}
-                                    {isPrereqCard && (
-                                      <span className="rounded-full bg-violet-600 px-1.5 py-0.2 text-[9px] font-semibold text-white">
-                                        {t.prereqBadge}
-                                      </span>
-                                    )}
-                                    {isUnlockCard && (
-                                      <span className="rounded-full bg-emerald-600 px-1.5 py-0.2 text-[9px] font-semibold text-white">
-                                        {t.unlocksBadge}
-                                      </span>
-                                    )}
                                   </div>
 
                                   <div className="flex shrink-0 items-center gap-1">
