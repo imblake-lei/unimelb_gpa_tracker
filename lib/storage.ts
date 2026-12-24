@@ -1,4 +1,5 @@
 import { isValidCoursePrerequisites } from "./prerequisites";
+import { normalizeNote, sanitizeSemesterPressure } from "./planMeta";
 import type {
   AssessmentItem,
   Course,
@@ -80,6 +81,8 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
     (Array.isArray(obj.assessments) &&
       obj.assessments.every(isValidAssessmentItem));
 
+  const validNote = obj.note === undefined || typeof obj.note === "string";
+
   return (
     validId &&
     typeof obj.courseCode === "string" &&
@@ -88,8 +91,22 @@ function isValidPlannedCourse(item: unknown): item is PlannedCourse {
     obj.semesterId.trim().length > 0 &&
     validScore &&
     (obj.gradeStatus === "actual" || obj.gradeStatus === "expected") &&
-    validAssessments
+    validAssessments &&
+    validNote
   );
+}
+
+/**
+ * Drops blank / whitespace-only personal notes so storage stays tidy while
+ * preserving legitimate legacy records untouched.
+ */
+function normalizePlannedCourse(item: PlannedCourse): PlannedCourse {
+  if (item.note === undefined) return item;
+  const note = normalizeNote(item.note);
+  if (note === item.note) return item;
+  const next: PlannedCourse = { ...item, note };
+  if (note === undefined) delete next.note;
+  return next;
 }
 
 function isValidCustomCourse(item: unknown): item is Course {
@@ -130,7 +147,9 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
 
   if (!Array.isArray(obj.plannedCourses)) return null;
 
-  const plannedCourses = obj.plannedCourses.filter(isValidPlannedCourse);
+  const plannedCourses = obj.plannedCourses
+    .filter(isValidPlannedCourse)
+    .map(normalizePlannedCourse);
   const enabledOptionalSemesters = Array.isArray(obj.enabledOptionalSemesters)
     ? obj.enabledOptionalSemesters.filter(
         (id): id is string => typeof id === "string"
@@ -182,6 +201,8 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
     }
   }
 
+  const semesterPressure = sanitizeSemesterPressure(obj.semesterPressure);
+
   return {
     plannedCourses,
     enabledOptionalSemesters,
@@ -190,6 +211,7 @@ export function parseDegreePlan(raw: unknown): DegreePlan | null {
     waivedCourses,
     waivedPrereqFor,
     ...(semesterSlotLimits ? { semesterSlotLimits } : {}),
+    ...(semesterPressure ? { semesterPressure } : {}),
   };
 }
 

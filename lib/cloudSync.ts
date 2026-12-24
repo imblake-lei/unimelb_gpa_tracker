@@ -11,6 +11,14 @@ export interface CloudWorkspaceRecord {
 
 const TABLE_NAME = "user_workspaces";
 
+/**
+ * The whole MultiPlanWorkspace is persisted as one JSONB payload, so newer
+ * optional fields (per-course `note`, per-semester `semesterPressure`, slot
+ * limits, waivers…) sync automatically once they live on DegreePlan. Incoming
+ * cloud payloads are always re-hydrated through `parseWorkspace`, which keeps
+ * those fields and sanitises anything malformed.
+ */
+
 export function hasMeaningfulWorkspaceData(
   workspace: MultiPlanWorkspace
 ): boolean {

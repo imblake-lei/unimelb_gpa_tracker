@@ -135,21 +135,22 @@ export function CustomCourseModal({
       onClick={onClose}
     >
       <div
+        data-obsidian-modal=""
         className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-black/[0.08] bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-stone-900">
               {t.customModalTitle}
             </h2>
-            <p className="text-xs text-slate-500">{t.customModalSubtitle}</p>
+            <p className="text-xs text-stone-500">{t.customModalSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
           >
             <X className="h-4 w-4" />
           </button>
@@ -164,7 +165,7 @@ export function CustomCourseModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.courseCodeLabel}
               </label>
               <input
@@ -175,13 +176,13 @@ export function CustomCourseModal({
                   setError(null);
                 }}
                 placeholder="e.g. MUSI10001"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 focus:border-[#094183] focus:outline-none"
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 font-mono text-xs uppercase text-stone-900 focus:border-[#094183] focus:outline-none"
                 autoFocus
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.creditsLabel}
               </label>
               <input
@@ -194,13 +195,13 @@ export function CustomCourseModal({
                   setCredits(e.target.value);
                   setError(null);
                 }}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs tabular-nums text-slate-900 focus:border-[#094183] focus:outline-none"
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs tabular-nums text-stone-900 focus:border-[#094183] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-stone-700">
               {t.courseNameLabel}
             </label>
             <input
@@ -211,13 +212,13 @@ export function CustomCourseModal({
                 setError(null);
               }}
               placeholder="e.g. Music Psychology"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-[#094183] focus:outline-none"
+              className="w-full rounded-lg border border-stone-200 px-3 py-2 text-xs text-stone-900 focus:border-[#094183] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.categoryLabel}
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -229,7 +230,7 @@ export function CustomCourseModal({
                     className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
                       category === cat
                         ? "border-[#094183] bg-[#094183] text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
                     }`}
                   >
                     {cat}
@@ -239,7 +240,7 @@ export function CustomCourseModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.levelLabel}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -250,8 +251,8 @@ export function CustomCourseModal({
                     onClick={() => setLevel(lvl)}
                     className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
                       level === lvl
-                        ? "border-slate-800 bg-slate-800 text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        ? "border-stone-800 bg-stone-800 text-white"
+                        : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
                     }`}
                   >
                     L{lvl}
@@ -262,7 +263,7 @@ export function CustomCourseModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-stone-700">
               {t.offeredTermsLabel}
             </label>
             <div className="grid grid-cols-4 gap-1.5">
@@ -279,7 +280,7 @@ export function CustomCourseModal({
                     className={`rounded-lg border py-1.5 text-xs font-medium transition-colors ${
                       active
                         ? "border-[#094183] bg-[#094183]/10 text-[#094183]"
-                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                        : "border-stone-200 bg-white text-stone-500 hover:bg-stone-50"
                     }`}
                   >
                     {term}
@@ -290,9 +291,9 @@ export function CustomCourseModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-stone-700">
               {t.dagPrereq}{" "}
-              <span className="font-normal text-slate-400">
+              <span className="font-normal text-stone-400">
                 {t.prereqsOptional}
               </span>
             </label>
@@ -301,15 +302,15 @@ export function CustomCourseModal({
               value={prereqsText}
               onChange={(e) => setPrereqsText(e.target.value)}
               placeholder="e.g. COMP10002, MAST10007"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+              className="w-full rounded-lg border border-stone-200 px-3 py-2 font-mono text-xs uppercase text-stone-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.coreqsLabel}{" "}
-                <span className="font-normal text-slate-400">
+                <span className="font-normal text-stone-400">
                   {t.optionalTag}
                 </span>
               </label>
@@ -318,14 +319,14 @@ export function CustomCourseModal({
                 value={coreqsText}
                 onChange={(e) => setCoreqsText(e.target.value)}
                 placeholder="e.g. MAST10006"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 font-mono text-xs uppercase text-stone-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
                 {t.antireqsLabel}{" "}
-                <span className="font-normal text-slate-400">
+                <span className="font-normal text-stone-400">
                   {t.excludesTag}
                 </span>
               </label>
@@ -334,28 +335,28 @@ export function CustomCourseModal({
                 value={antireqsText}
                 onChange={(e) => setAntireqsText(e.target.value)}
                 placeholder="e.g. COMP20003"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
+                className="w-full rounded-lg border border-stone-200 px-3 py-2 font-mono text-xs uppercase text-stone-900 placeholder:normal-case focus:border-[#094183] focus:outline-none"
               />
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-700">
             <input
               type="checkbox"
               checked={addToBoard}
               onChange={(e) => setAddToBoard(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 accent-[#094183]"
+              className="h-3.5 w-3.5 rounded border-stone-300 accent-[#094183]"
             />
             <span>
               {t.alsoAddTo} <strong>{selectedSemesterLabel}</strong>
             </span>
           </label>
 
-          <div className="mt-1 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="mt-1 flex items-center justify-end gap-2 border-t border-stone-100 pt-3">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+              className="rounded-lg border border-stone-200 px-3.5 py-2 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-50"
             >
               {t.cancelBtn}
             </button>

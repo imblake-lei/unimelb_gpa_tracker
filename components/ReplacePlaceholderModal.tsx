@@ -74,24 +74,25 @@ export function ReplacePlaceholderModal({
       onClick={onClose}
     >
       <div
+        data-obsidian-modal=""
         className="flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl border border-black/[0.08] bg-white shadow-2xl sm:max-h-[80vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
               <ArrowRightLeft className="h-4 w-4 text-[#094183]" />
               {t.replaceTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-stone-500">
               {locale === "en" ? (
                 <>
                   {t.replaceSwap}{" "}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-stone-700">
                     {placeholderCourse.name}
                   </span>{" "}
                   {t.replaceIn}{" "}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-stone-700">
                     {semesterLabel}
                   </span>{" "}
                   {t.replaceWith}
@@ -99,11 +100,11 @@ export function ReplacePlaceholderModal({
               ) : (
                 <>
                   {t.replaceSwap}{" "}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-stone-700">
                     {semesterLabel}
                   </span>{" "}
                   {t.replaceIn}{" "}
-                  <span className="font-semibold text-slate-700">
+                  <span className="font-semibold text-stone-700">
                     {placeholderCourse.name}
                   </span>{" "}
                   {t.replaceWith}
@@ -115,22 +116,22 @@ export function ReplacePlaceholderModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="border-b border-slate-100 px-5 py-3">
+        <div className="border-b border-stone-100 px-5 py-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.replaceSearchPlaceholder}
               autoFocus
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
+              className="w-full rounded-lg border border-stone-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#094183] focus:outline-none"
             />
           </div>
 
@@ -142,7 +143,7 @@ export function ReplacePlaceholderModal({
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   matchSlotOnly
                     ? "bg-[#094183] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                 }`}
               >
                 {t.matchingPrefix} L{placeholderCourse.level}{" "}
@@ -154,21 +155,21 @@ export function ReplacePlaceholderModal({
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   !matchSlotOnly
                     ? "bg-[#094183] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                 }`}
               >
                 {t.allAvailableCourses}
               </button>
             </div>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-stone-400">
               {candidates.length} {t.availableSuffix}
             </span>
           </div>
         </div>
 
-        <div className="flex-1 divide-y divide-slate-100 overflow-y-auto p-2">
+        <div className="flex-1 divide-y divide-stone-100 overflow-y-auto p-2">
           {candidates.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-10 text-center text-xs text-stone-400">
               {t.noUnplannedMatches}
               {matchSlotOnly && (
                 <button
@@ -196,12 +197,12 @@ export function ReplacePlaceholderModal({
                   className={`flex w-full items-start justify-between gap-3 rounded-lg p-2.5 text-left transition-colors ${
                     wouldExceedCap
                       ? "cursor-not-allowed opacity-55"
-                      : "hover:bg-slate-50"
+                      : "hover:bg-stone-50"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-slate-900">
+                      <span className="font-mono text-xs font-bold text-stone-900">
                         {course.code}
                       </span>
                       <span
@@ -213,17 +214,17 @@ export function ReplacePlaceholderModal({
                       >
                         {course.category}
                       </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                      <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600">
                         L{course.level}
                       </span>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-stone-400">
                         {course.credits} pts
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs font-medium text-slate-700">
+                    <p className="mt-0.5 text-xs font-medium text-stone-700">
                       {course.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap gap-2 text-[10px] text-slate-400">
+                    <div className="mt-0.5 flex flex-wrap gap-2 text-[10px] text-stone-400">
                       <span>Terms: {course.semesters.join(", ")}</span>
                       {prereqText && <span>Prereq: {prereqText}</span>}
                     </div>
@@ -231,7 +232,7 @@ export function ReplacePlaceholderModal({
                   <span
                     className={`mt-1 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
                       wouldExceedCap
-                        ? "bg-slate-100 text-slate-400"
+                        ? "bg-stone-100 text-stone-400"
                         : "bg-[#094183]/10 text-[#094183]"
                     }`}
                   >

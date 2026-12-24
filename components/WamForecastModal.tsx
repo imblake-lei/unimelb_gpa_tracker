@@ -142,19 +142,20 @@ export function WamForecastModal({
       onClick={onClose}
     >
       <div
+        data-obsidian-modal=""
         className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-3xl border border-black/[0.08] bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
               <Sparkles className="h-4 w-4 text-[#094183]" />
               {isZh
                 ? "毕业 WAM 智能预测模型"
                 : "Graduation WAM Forecast Model"}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-stone-500">
               {isZh
                 ? "综合学期上升/下降走势、各学科历史强弱与后续选课占比，自动推算未出分课程表现"
                 : "Combines semester trajectory, subject-track shrinkage (CS/Math/Breadth), and remaining course mix"}
@@ -162,7 +163,7 @@ export function WamForecastModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+            <div className="inline-flex rounded-lg bg-stone-100 p-0.5">
               {scenarioOptions.map((opt) => (
                 <button
                   key={opt.id}
@@ -171,7 +172,7 @@ export function WamForecastModal({
                   className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
                     scenario === opt.id
                       ? "bg-white text-[#094183] shadow-xs"
-                      : "text-slate-500 hover:text-slate-800"
+                      : "text-stone-500 hover:text-stone-800"
                   }`}
                 >
                   {opt.label}
@@ -182,7 +183,7 @@ export function WamForecastModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-lg p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
             >
               <X className="h-4 w-4" />
             </button>
@@ -193,23 +194,23 @@ export function WamForecastModal({
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Headline Summary Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <span className="text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
+              <span className="text-[11px] font-medium text-stone-500">
                 {isZh ? "当前实际 WAM" : "Current Actual WAM"}
               </span>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tabular-nums text-slate-900">
+                <span className="text-2xl font-bold tabular-nums text-stone-900">
                   {forecast.actualWam !== null
                     ? forecast.actualWam.toFixed(2)
                     : "—"}
                 </span>
                 {actualGrade && (
-                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                  <span className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-bold text-stone-700">
                     {actualGrade}
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              <p className="mt-1 text-[11px] text-stone-500 tabular-nums">
                 {forecast.actualGradedCredits}{" "}
                 {isZh ? "学分已出实际分" : "pts actual graded"}
               </p>
@@ -250,24 +251,24 @@ export function WamForecastModal({
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              <p className="mt-1 text-[11px] text-stone-500 tabular-nums">
                 {isZh ? "涵盖" : "Across"} {forecast.totalWamCredits}{" "}
                 {isZh ? "计分学分" : "WAM-eligible pts"}
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <span className="text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-stone-200 bg-white p-3.5">
+              <span className="text-[11px] font-medium text-stone-500">
                 {isZh ? "合理波动区间" : "Plausible Range"}
               </span>
               <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold tabular-nums text-slate-800">
+                <span className="text-xl font-bold tabular-nums text-stone-800">
                   {forecast.rangeLow !== null && forecast.rangeHigh !== null
                     ? `${forecast.rangeLow.toFixed(1)} – ${forecast.rangeHigh.toFixed(1)}`
                     : "—"}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              <p className="mt-1 text-[11px] text-stone-500 tabular-nums">
                 {isZh
                   ? `模型自动补算 ${forecast.modelPredictedCredits} 学分`
                   : `${forecast.modelPredictedCredits} pts model-predicted`}
@@ -283,9 +284,9 @@ export function WamForecastModal({
           {/* Two Driver Cards: Semester Trajectory & Subject Mix */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {/* Driver 1: Semester Trajectory */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-stone-200 bg-white p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
                   <BarChart3 className="h-3.5 w-3.5 text-[#094183]" />
                   {isZh ? "① 学期走势与动量" : "1. Semester Trajectory"}
                 </span>
@@ -295,7 +296,7 @@ export function WamForecastModal({
                       ? "bg-emerald-50 text-emerald-700"
                       : forecast.trendEffectPoints < -0.1
                         ? "bg-rose-50 text-rose-700"
-                        : "bg-slate-100 text-slate-600"
+                        : "bg-stone-100 text-stone-600"
                   }`}
                 >
                   {isZh ? "走势贡献 " : "Trend "}
@@ -312,16 +313,16 @@ export function WamForecastModal({
                         key={pt.semesterId}
                         className="flex items-center gap-2 text-xs"
                       >
-                        <span className="w-16 shrink-0 font-mono text-[11px] font-semibold text-slate-600">
+                        <span className="w-16 shrink-0 font-mono text-[11px] font-semibold text-stone-600">
                           {pt.semesterId}
                         </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-[#094183] to-[#2563eb]"
                             style={{ width: `${barPct}%` }}
                           />
                         </div>
-                        <span className="w-12 text-right font-bold tabular-nums text-slate-800">
+                        <span className="w-12 text-right font-bold tabular-nums text-stone-800">
                           {pt.average.toFixed(1)}
                         </span>
                       </div>
@@ -329,20 +330,20 @@ export function WamForecastModal({
                   })}
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-slate-400">
+                <p className="mt-3 text-xs text-stone-400">
                   {isZh
                     ? "录入实际成绩后将自动拟合学期走势。"
                     : "Enter actual marks to compute semester trajectory."}
                 </p>
               )}
 
-              <p className="mt-3 flex items-center gap-1 text-[11px] text-slate-500">
+              <p className="mt-3 flex items-center gap-1 text-[11px] text-stone-500">
                 {forecast.trendDirection === "up" ? (
                   <TrendingUp className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                 ) : forecast.trendDirection === "down" ? (
                   <TrendingDown className="h-3.5 w-3.5 shrink-0 text-rose-600" />
                 ) : (
-                  <Minus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <Minus className="h-3.5 w-3.5 shrink-0 text-stone-400" />
                 )}
                 <span>
                   {forecast.semesterHistory.length < 2
@@ -365,9 +366,9 @@ export function WamForecastModal({
             </div>
 
             {/* Driver 2: Subject Mix & Empirical Bayes Track Strength */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-stone-200 bg-white p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
                   <Layers className="h-3.5 w-3.5 text-[#094183]" />
                   {isZh ? "② 学科强弱与结构变化" : "2. Subject Mix & Track Strength"}
                 </span>
@@ -377,7 +378,7 @@ export function WamForecastModal({
                       ? "bg-emerald-50 text-emerald-700"
                       : forecast.mixEffectPoints < -0.1
                         ? "bg-rose-50 text-rose-700"
-                        : "bg-slate-100 text-slate-600"
+                        : "bg-stone-100 text-stone-600"
                   }`}
                 >
                   {isZh ? "基线+结构 " : "Mix "}
@@ -386,8 +387,8 @@ export function WamForecastModal({
               </div>
 
               {forecast.trackStats.length > 0 ? (
-                <div className="mt-2.5 overflow-hidden rounded-lg border border-slate-100">
-                  <div className="grid grid-cols-12 bg-slate-50 px-2.5 py-1.5 text-[10px] font-semibold text-slate-500">
+                <div className="mt-2.5 overflow-hidden rounded-lg border border-stone-100">
+                  <div className="grid grid-cols-12 bg-stone-50 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">
                     <div className="col-span-4">{isZh ? "学科类别" : "Track"}</div>
                     <div className="col-span-2 text-right">
                       {isZh ? "已修均分" : "Actual"}
@@ -399,7 +400,7 @@ export function WamForecastModal({
                       {isZh ? "后续预估" : "Est."}
                     </div>
                   </div>
-                  <div className="divide-y divide-slate-100 text-[11px]">
+                  <div className="divide-y divide-stone-100 text-[11px]">
                     {forecast.trackStats.map((stat) => (
                       <div
                         key={stat.track}
@@ -414,12 +415,12 @@ export function WamForecastModal({
                             {getTrackLabel(stat.track, locale)}
                           </span>
                         </div>
-                        <div className="col-span-2 text-right font-semibold tabular-nums text-slate-700">
+                        <div className="col-span-2 text-right font-semibold tabular-nums text-stone-700">
                           {stat.actualAvg !== null ? stat.actualAvg.toFixed(1) : "—"}
                         </div>
-                        <div className="col-span-4 text-center text-[10px] tabular-nums text-slate-500">
+                        <div className="col-span-4 text-center text-[10px] tabular-nums text-stone-500">
                           {stat.actualSharePct}% →{" "}
-                          <strong className="text-slate-800">
+                          <strong className="text-stone-800">
                             {stat.remainingSharePct}%
                           </strong>
                         </div>
@@ -432,7 +433,7 @@ export function WamForecastModal({
                 </div>
               ) : null}
 
-              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
+              <p className="mt-2.5 text-[11px] leading-relaxed text-stone-500">
                 {mixInsight}
               </p>
             </div>
@@ -440,39 +441,39 @@ export function WamForecastModal({
 
           {/* Per-Course Predicted Marks Table */}
           {predictedCourses.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3.5 py-2">
-                <span className="text-xs font-bold text-slate-700">
+            <div className="overflow-hidden rounded-xl border border-stone-200">
+              <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-3.5 py-2">
+                <span className="text-xs font-bold text-stone-700">
                   {isZh
                     ? `未出分课程逐科预估（${predictedCourses.length} 门）`
                     : `Per-Course Model Estimates (${predictedCourses.length} ungraded)`}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-stone-400">
                   {isZh
                     ? "手动填过预期分的课程不受影响"
                     : "Manual expected scores are always preserved"}
                 </span>
               </div>
-              <div className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+              <div className="max-h-48 divide-y divide-stone-100 overflow-y-auto">
                 {predictedCourses.map((entry) => (
                   <div
                     key={entry.itemKey}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs hover:bg-slate-50/70"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs hover:bg-stone-50/70"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="w-14 shrink-0 font-mono text-[10px] font-semibold text-slate-400">
+                      <span className="w-14 shrink-0 font-mono text-[10px] font-semibold text-stone-400">
                         {entry.semesterId}
                       </span>
-                      <span className="font-mono font-bold text-slate-800">
+                      <span className="font-mono font-bold text-stone-800">
                         {entry.courseCode}
                       </span>
-                      <span className="truncate text-slate-600">
+                      <span className="truncate text-stone-600">
                         {entry.courseName}
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-2 tabular-nums">
                       {entry.baseTrackScore !== undefined && (
-                        <span className="hidden text-[10px] text-slate-400 sm:inline">
+                        <span className="hidden text-[10px] text-stone-400 sm:inline">
                           {isZh ? "学科基线" : "Track"} {entry.baseTrackScore}
                           {entry.trendAdjustment &&
                           Math.abs(entry.trendAdjustment) >= 0.1
@@ -492,7 +493,7 @@ export function WamForecastModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 bg-stone-50/60 px-5 py-3">
           {predictedCourses.length > 0 ? (
             <button
               type="button"
@@ -508,7 +509,7 @@ export function WamForecastModal({
                 : "Fill estimates into ungraded cards (editable)"}
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-stone-400">
               {isZh
                 ? "所有计分课程均已有实际分或手动预期分"
                 : "All WAM-eligible courses already have actual or manual expected scores"}
@@ -518,7 +519,7 @@ export function WamForecastModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+            className="rounded-lg bg-stone-900 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-stone-800"
           >
             {isZh ? "完成" : "Done"}
           </button>

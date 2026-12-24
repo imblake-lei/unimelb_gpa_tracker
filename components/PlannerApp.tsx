@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Undo2,
+  GitCompareArrows,
+  Share2,
 } from "lucide-react";
 import type {
   AssessmentItem,
@@ -25,7 +27,8 @@ import {
   PLACEHOLDER_COURSES,
   createPlaceholderInstanceId,
 } from "@/lib/placeholders";
-import { getVisibleSemesters } from "@/lib/semesters";
+import { ALL_SEMESTERS, getVisibleSemesters } from "@/lib/semesters";
+import { normalizeNote, nextSemesterPressure } from "@/lib/planMeta";
 import { calculateWamSummary } from "@/lib/wam";
 import {
   calculateWamForecast,
@@ -50,6 +53,12 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import {
+  applyThemeToDocument,
+  loadThemeFromStorage,
+  saveThemeToStorage,
+  type ThemeMode,
+} from "@/lib/theme";
+import {
   fetchCloudWorkspace,
   hasMeaningfulWorkspaceData,
   saveCloudWorkspace,
@@ -66,6 +75,13 @@ import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
 import { AssessmentModal } from "./AssessmentModal";
 import { WamForecastModal } from "./WamForecastModal";
 import { CloudSyncModal } from "./CloudSyncModal";
+import { PlanCompareModal, type ComparePlanOption } from "./PlanCompareModal";
+import { ShareModal } from "./ShareModal";
+import {
+  decodeSharedPlan,
+  extractShareTokenFromSearch,
+  type DecodedSharedPlan,
+} from "@/lib/shareLink";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -105,7 +121,12 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [renameDraft, setRenameDraft] = useState<string>("");
   const [statusNotice, setStatusNotice] = useState<FloatingToast | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [sharedPreview, setSharedPreview] =
+    useState<DecodedSharedPlan | null>(null);
 
   // Cloud Sync (Supabase Auth + Postgres)
   const [cloudUser, setCloudUser] = useState<User | null>(null);
@@ -236,6 +257,9 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       setWorkspace(hydrated);
     }
     setLocale(loadLocaleFromStorage());
+    const savedTheme = loadThemeFromStorage();
+    setTheme(savedTheme);
+    applyThemeToDocument(savedTheme);
     try {
       const savedScenario = window.localStorage.getItem(
         FORECAST_SCENARIO_STORAGE_KEY
@@ -249,6 +273,17 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       }
     } catch {
       // Ignore storage errors
+    }
+    try {
+      const shareToken = extractShareTokenFromSearch(window.location.search);
+      if (shareToken) {
+        const decoded = decodeSharedPlan(shareToken);
+        if (decoded) {
+          setSharedPreview(decoded);
+        }
+      }
+    } catch {
+      // Ignore malformed share URL
     }
     setIsHydrated(true);
   }, []);
@@ -271,7 +306,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         replacingItemKey !== null ||
         editingAssessmentsKey !== null ||
         isForecastModalOpen ||
-        isCloudModalOpen;
+        isCloudModalOpen ||
+        isShareModalOpen;
       if (hasOpenModal) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -303,6 +339,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     editingAssessmentsKey,
     isForecastModalOpen,
     isCloudModalOpen,
+    isShareModalOpen,
   ]);
 
   // Auto-save whenever workspace state changes after hydration
@@ -543,6 +580,15 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     });
   };
 
+  const handleToggleTheme = () => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === "dark" ? "light" : "dark";
+      saveThemeToStorage(next);
+      applyThemeToDocument(next);
+      return next;
+    });
+  };
+
   const activeEntry: NamedDegreePlan = useMemo(() => {
     return (
       workspace.plans.find((p) => p.id === workspace.activePlanId) ??
@@ -551,23 +597,29 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   }, [workspace]);
 
   const activePlan = activeEntry.plan;
+  const isReadOnlyShare = sharedPreview !== null;
+  const displayPlan = sharedPreview ? sharedPreview.plan : activePlan;
   const {
     plannedCourses,
     enabledOptionalSemesters,
     allowOverload,
     customCourses,
-  } = activePlan;
+  } = displayPlan;
   const waivedCourses = useMemo(
-    () => activePlan.waivedCourses ?? [],
-    [activePlan.waivedCourses]
+    () => displayPlan.waivedCourses ?? [],
+    [displayPlan.waivedCourses]
   );
   const waivedPrereqFor = useMemo(
-    () => activePlan.waivedPrereqFor ?? [],
-    [activePlan.waivedPrereqFor]
+    () => displayPlan.waivedPrereqFor ?? [],
+    [displayPlan.waivedPrereqFor]
   );
   const semesterSlotLimits = useMemo(
-    () => activePlan.semesterSlotLimits ?? {},
-    [activePlan.semesterSlotLimits]
+    () => displayPlan.semesterSlotLimits ?? {},
+    [displayPlan.semesterSlotLimits]
+  );
+  const semesterPressure = useMemo(
+    () => displayPlan.semesterPressure ?? {},
+    [displayPlan.semesterPressure]
   );
 
   const updateActivePlan = (updater: (prev: DegreePlan) => DegreePlan) => {
@@ -580,6 +632,78 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       ),
     }));
   };
+
+  const updatePlanState = (updater: (prev: DegreePlan) => DegreePlan) => {
+    if (sharedPreview !== null) {
+      showToast({
+        type: "info",
+        text: isZh
+          ? "当前是只读分享视图，请先点击上方「复制到我的方案」再编辑。"
+          : "Read-only shared view — click Clone to My Plans first to edit.",
+      });
+      return;
+    }
+    updateActivePlan(updater);
+  };
+
+  const clearShareParamFromUrl = () => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("share");
+      window.history.replaceState({}, "", url.toString());
+    } catch {
+      // Ignore history API errors
+    }
+  };
+
+  const handleCloneSharedPlan = () => {
+    if (!sharedPreview) return;
+    const clonedPlan = JSON.parse(
+      JSON.stringify(sharedPreview.plan)
+    ) as DegreePlan;
+    const clonedName = sharedPreview.name.slice(0, 28) || "Shared Plan";
+
+    setWorkspace((prev) => {
+      if (
+        prev.plans.length === 1 &&
+        prev.plans[0].plan.plannedCourses.length === 0
+      ) {
+        return {
+          ...prev,
+          plans: [{ ...prev.plans[0], name: clonedName, plan: clonedPlan }],
+        };
+      }
+      const newId = createPlanId();
+      const basePlans =
+        prev.plans.length >= MAX_PLANS ? prev.plans.slice(0, MAX_PLANS - 1) : prev.plans;
+      return {
+        ...prev,
+        activePlanId: newId,
+        plans: [...basePlans, { id: newId, name: clonedName, plan: clonedPlan }],
+      };
+    });
+
+    setSharedPreview(null);
+    clearShareParamFromUrl();
+    setSelectedSemesterId("Y1-S1");
+    showToast({
+      type: "success",
+      text: isZh
+        ? `已将「${clonedName}」复制到你的方案中`
+        : `Cloned "${clonedName}" into your plans.`,
+    });
+  };
+
+  const handleExitSharedPreview = () => {
+    setSharedPreview(null);
+    clearShareParamFromUrl();
+  };
+  const updatePlanStateRef = useRef(updatePlanState);
+  const activePlanIdRef = useRef(activeEntry.id);
+  useEffect(() => {
+    updatePlanStateRef.current = updatePlanState;
+    activePlanIdRef.current = activeEntry.id;
+  });
 
   const fullCatalog = useMemo(
     () => [...initialCatalog, ...PLACEHOLDER_COURSES, ...customCourses],
@@ -745,7 +869,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     semesterId: string,
     slotLimit: number | undefined
   ) => {
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       const nextLimits = { ...(prev.semesterSlotLimits ?? {}) };
       if (slotLimit === undefined) {
         delete nextLimits[semesterId];
@@ -779,7 +903,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       if (selectedSemesterId === semesterId) {
         setSelectedSemesterId(fallbackSemesterId);
       }
-      updateActivePlan((prev) => ({
+      updatePlanState((prev) => ({
         ...prev,
         enabledOptionalSemesters: prev.enabledOptionalSemesters.filter(
           (id) => id !== semesterId
@@ -793,7 +917,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       return;
     }
 
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       enabledOptionalSemesters: [
         ...prev.enabledOptionalSemesters,
@@ -822,7 +946,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       return;
     }
 
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       if (
         !isPlaceholder &&
         prev.plannedCourses.some((p) => p.courseCode === courseCode)
@@ -868,7 +992,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     const removedItem = removedIdx >= 0 ? plannedCourses[removedIdx] : null;
     const removedPlanId = activeEntry.id;
 
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.filter(
         (p) => getPlannedItemKey(p) !== itemKey
@@ -884,26 +1008,21 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             : `Removed ${removedItem.courseCode}`,
           undoLabel: isZh ? "撤销" : "Undo",
           onUndo: () => {
-            setWorkspace((prev) => ({
-              ...prev,
-              plans: prev.plans.map((entry) => {
-                if (entry.id !== removedPlanId) return entry;
-                const alreadyExists = entry.plan.plannedCourses.some(
-                  (p) => getPlannedItemKey(p) === getPlannedItemKey(removedItem)
-                );
-                if (alreadyExists) return entry;
-                const nextList = [...entry.plan.plannedCourses];
-                const insertAt = Math.min(removedIdx, nextList.length);
-                nextList.splice(insertAt, 0, removedItem);
-                return {
-                  ...entry,
-                  plan: {
-                    ...entry.plan,
-                    plannedCourses: nextList,
-                  },
-                };
-              }),
-            }));
+            // Resolve the target plan at undo time so What-If edits stay in the sandbox.
+            if (activePlanIdRef.current !== removedPlanId) {
+              setStatusNotice(null);
+              return;
+            }
+            updatePlanStateRef.current((plan) => {
+              const alreadyExists = plan.plannedCourses.some(
+                (p) => getPlannedItemKey(p) === getPlannedItemKey(removedItem)
+              );
+              if (alreadyExists) return plan;
+              const nextList = [...plan.plannedCourses];
+              const insertAt = Math.min(removedIdx, nextList.length);
+              nextList.splice(insertAt, 0, removedItem);
+              return { ...plan, plannedCourses: nextList };
+            });
             setStatusNotice(null);
           },
         },
@@ -913,7 +1032,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleMoveCourse = (itemKey: string, targetSemesterId: string) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.map((p) =>
         getPlannedItemKey(p) === itemKey
@@ -925,7 +1044,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
 
   const handleSwapCourses = (sourceItemKey: string, targetItemKey: string) => {
     if (sourceItemKey === targetItemKey) return;
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       const sourceIdx = prev.plannedCourses.findIndex(
         (p) => getPlannedItemKey(p) === sourceItemKey
       );
@@ -949,7 +1068,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleUpdateScore = (itemKey: string, score: number | null) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.map((p) =>
         getPlannedItemKey(p) === itemKey ? { ...p, score } : p
@@ -961,12 +1080,50 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     itemKey: string,
     gradeStatus: GradeStatus
   ) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.map((p) =>
         getPlannedItemKey(p) === itemKey ? { ...p, gradeStatus } : p
       ),
     }));
+  };
+
+  const handleUpdateCourseNote = (
+    itemKey: string,
+    note: string | undefined
+  ) => {
+    const cleaned = normalizeNote(note);
+    updatePlanState((prev) => ({
+      ...prev,
+      plannedCourses: prev.plannedCourses.map((p) => {
+        if (getPlannedItemKey(p) !== itemKey) return p;
+        if (cleaned === undefined) {
+          if (p.note === undefined) return p;
+          const next = { ...p };
+          delete next.note;
+          return next;
+        }
+        return { ...p, note: cleaned };
+      }),
+    }));
+  };
+
+  const handleCycleSemesterPressure = (semesterId: string) => {
+    updatePlanState((prev) => {
+      const current = (prev.semesterPressure ?? {})[semesterId];
+      const next = nextSemesterPressure(current);
+      const nextMap = { ...(prev.semesterPressure ?? {}) };
+      if (next === undefined) {
+        delete nextMap[semesterId];
+      } else {
+        nextMap[semesterId] = next;
+      }
+      return {
+        ...prev,
+        semesterPressure:
+          Object.keys(nextMap).length > 0 ? nextMap : undefined,
+      };
+    });
   };
 
   const handleReplacePlaceholder = (itemKey: string, newCourseCode: string) => {
@@ -990,7 +1147,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       return;
     }
 
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       if (prev.plannedCourses.some((p) => p.courseCode === newCourseCode)) {
         return prev;
       }
@@ -1015,7 +1172,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     assessments: AssessmentItem[],
     syncedScore: number | null | undefined
   ) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.map((p) => {
         if (getPlannedItemKey(p) !== itemKey) return p;
@@ -1030,7 +1187,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleWaiveCourse = (courseCode: string) => {
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       const existing = prev.waivedCourses ?? [];
       if (existing.includes(courseCode)) return prev;
       return { ...prev, waivedCourses: [...existing, courseCode] };
@@ -1038,14 +1195,14 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleRemoveWaivedCourse = (courseCode: string) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       waivedCourses: (prev.waivedCourses ?? []).filter((c) => c !== courseCode),
     }));
   };
 
   const handleWaivePrereqFor = (courseCode: string) => {
-    updateActivePlan((prev) => {
+    updatePlanState((prev) => {
       const existing = prev.waivedPrereqFor ?? [];
       if (existing.includes(courseCode)) return prev;
       return { ...prev, waivedPrereqFor: [...existing, courseCode] };
@@ -1053,7 +1210,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleRemoveWaivedPrereqFor = (courseCode: string) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       waivedPrereqFor: (prev.waivedPrereqFor ?? []).filter(
         (c) => c !== courseCode
@@ -1070,7 +1227,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     }
     if (predictedByKey.size === 0) return;
 
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       plannedCourses: prev.plannedCourses.map((p) => {
         const key = getPlannedItemKey(p);
@@ -1097,7 +1254,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
       return;
     }
     const demo = createDemoDegreePlan();
-    updateActivePlan(() => demo);
+    updatePlanState(() => demo);
     setSelectedSemesterId("Y1-S1");
   };
 
@@ -1119,7 +1276,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     ) {
       return;
     }
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...EMPTY_DEGREE_PLAN,
       customCourses: prev.customCourses,
     }));
@@ -1130,7 +1287,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     course: Course,
     addToCurrentSemester: boolean
   ) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       customCourses: [...prev.customCourses, course],
     }));
@@ -1140,7 +1297,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   };
 
   const handleDeleteCustomCourse = (courseCode: string) => {
-    updateActivePlan((prev) => ({
+    updatePlanState((prev) => ({
       ...prev,
       customCourses: prev.customCourses.filter((c) => c.code !== courseCode),
       plannedCourses: prev.plannedCourses.filter(
@@ -1215,6 +1372,27 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     visibleSemesters.find((s) => s.id === selectedSemesterId)?.label ??
     "Year 1 · Sem 1";
 
+  const semesterLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const slot of ALL_SEMESTERS) map.set(slot.id, slot.label);
+    return map;
+  }, []);
+
+  const comparePlanOptions = useMemo<ComparePlanOption[]>(
+    () =>
+      workspace.plans.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        plan: entry.plan,
+        catalog: [
+          ...initialCatalog,
+          ...PLACEHOLDER_COURSES,
+          ...entry.plan.customCourses,
+        ],
+      })),
+    [workspace.plans, initialCatalog]
+  );
+
   const replacingContext = useMemo(() => {
     if (!replacingItemKey) return null;
     const item = plannedCourses.find(
@@ -1242,10 +1420,12 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   }, [editingAssessmentsKey, plannedCourses, courseMap, visibleSemesters]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F6F3] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#F7F6F3] text-stone-900 transition-colors duration-200 dark:bg-[#141311] dark:text-[#F5F3EE]">
       <WamDashboard
         locale={locale}
         onToggleLocale={handleToggleLocale}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         summary={wamSummary}
         forecast={wamForecast}
         plannedCourses={plannedCourses}
@@ -1255,7 +1435,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         hasPlannedCourses={plannedCourses.length > 0}
         allowOverload={allowOverload}
         onToggleAllowOverload={() =>
-          updateActivePlan((prev) => ({
+          updatePlanState((prev) => ({
             ...prev,
             allowOverload: !prev.allowOverload,
           }))
@@ -1269,14 +1449,55 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         cloudUserEmail={cloudUser?.email ?? null}
         cloudSyncStatus={cloudSyncStatus}
         onOpenCloudSync={() => setIsCloudModalOpen(true)}
+        onOpenShare={() => setIsShareModalOpen(true)}
       />
 
-      {/* Quiet Multi-Plan Tabs & Calm Status Indicator Row */}
+      {/* Read-Only Shared Plan Preview Banner */}
+      {sharedPreview && (
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6">
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-[#094183]/20 bg-[#094183]/[0.05] px-4 py-3 text-xs text-stone-800 dark:border-[#60A5FA]/25 dark:bg-[#60A5FA]/[0.09] dark:text-[#F5F3EE] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <Share2 className="mt-0.5 h-4 w-4 shrink-0 text-[#094183] dark:text-[#7CB4FF]" />
+              <div>
+                <p className="font-semibold text-stone-900 dark:text-[#F5F3EE]">
+                  {isZh
+                    ? `正在浏览只读分享方案：${sharedPreview.name}`
+                    : `Viewing shared plan: ${sharedPreview.name}`}
+                </p>
+                <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                  {isZh
+                    ? "当前为只读预览，不会影响你自己的课表和云端存档。你可以一键复制一份到自己这边编辑。"
+                    : "Read-only preview — your own plans and cloud sync are untouched. Clone a copy to edit."}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
+              <button
+                type="button"
+                onClick={handleExitSharedPreview}
+                className="rounded-lg border border-black/[0.08] bg-white px-3 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900 dark:border-white/[0.12] dark:bg-[#24231F] dark:text-stone-300 dark:hover:bg-[#2C2B26]"
+              >
+                {isZh ? "返回我的课表" : "Back to My Plans"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCloneSharedPlan}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#073266] dark:bg-[#1D5BB8] dark:hover:bg-[#2563EB]"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {isZh ? "复制到我的方案" : "Clone to My Plans"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!isReadOnlyShare && (
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:pt-4">
         <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {workspace.plans.map((entry) => {
             const isActive = entry.id === activeEntry.id;
-            const stats = planTabStats.get(entry.id);
+            const tabStat = planTabStats.get(entry.id);
             const isRenaming = renamingPlanId === entry.id;
 
             return (
@@ -1287,8 +1508,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 }}
                 className={`group flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
                   isActive
-                    ? "border-black/15 bg-white font-semibold text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                    : "border-transparent bg-black/[0.03] text-slate-500 hover:bg-black/[0.05] hover:text-slate-800"
+                    ? "border-black/12 bg-white font-semibold text-stone-900 shadow-[0_1px_2px_rgba(28,25,23,0.04)] dark:border-white/[0.14] dark:bg-[#23221E] dark:text-[#F5F3EE]"
+                    : "border-transparent bg-black/[0.03] text-stone-500 hover:bg-black/[0.05] hover:text-stone-800 dark:bg-white/[0.04] dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
                 }`}
               >
                 {isRenaming ? (
@@ -1307,7 +1528,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                       onBlur={handleCommitRename}
                       autoFocus
                       maxLength={28}
-                      className="w-28 rounded border border-[#094183] px-1.5 py-0.5 text-base text-slate-900 focus:outline-none sm:text-xs"
+                      className="w-28 rounded border border-[#094183] bg-white px-1.5 py-0.5 text-base text-stone-900 focus:outline-none dark:border-[#60A5FA] dark:bg-[#1C1B18] dark:text-[#F5F3EE] sm:text-xs"
                     />
                     <button
                       type="submit"
@@ -1320,11 +1541,11 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 ) : (
                   <>
                     <span>{entry.name}</span>
-                    {stats && (
-                      <span className="text-[11px] font-normal tabular-nums text-slate-400">
-                        {stats.credits} pts
-                        {stats.projectedWam !== null
-                          ? ` · ${stats.projectedWam.toFixed(1)}`
+                    {tabStat && (
+                      <span className="text-[11px] font-normal tabular-nums text-stone-400 dark:text-stone-500">
+                        {tabStat.credits} pts
+                        {tabStat.projectedWam !== null
+                          ? ` · ${tabStat.projectedWam.toFixed(1)}`
                           : ""}
                       </span>
                     )}
@@ -1337,7 +1558,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                           setRenameDraft(entry.name);
                         }}
                         title={isZh ? "重命名方案" : "Rename plan"}
-                        className="rounded p-0.5 text-slate-400 opacity-60 transition-opacity hover:bg-stone-100 hover:text-slate-700 hover:opacity-100"
+                        className="rounded p-0.5 text-stone-400 opacity-60 transition-opacity hover:bg-stone-100 hover:text-stone-700 hover:opacity-100 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -1350,7 +1571,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                           handleDeletePlan(entry.id);
                         }}
                         title={isZh ? "删除方案" : "Delete plan"}
-                        className="rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded p-0.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1367,7 +1588,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(true)}
                 title={t.compareCopy}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-stone-500 transition-colors hover:bg-white hover:text-stone-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-100"
               >
                 <Copy className="h-3 w-3" />
                 {t.compareCopy}
@@ -1376,12 +1597,25 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(false)}
                 title={t.newPlan}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-black/15 bg-transparent px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-black/15 bg-transparent px-2.5 py-1.5 text-xs font-medium text-stone-500 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183] dark:border-white/[0.14] dark:text-stone-400 dark:hover:border-[#60A5FA]/50 dark:hover:bg-white/[0.06] dark:hover:text-[#7CB4FF]"
               >
                 <Plus className="h-3 w-3" />
                 {t.newPlan}
               </button>
             </>
+          )}
+
+          {/* Compare (≥2 plans) entry point */}
+          {workspace.plans.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setIsCompareOpen(true)}
+              title={t.compareTitle}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-stone-500 transition-colors hover:bg-white hover:text-stone-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-100"
+            >
+              <GitCompareArrows className="h-3 w-3" />
+              {t.compareBtn}
+            </button>
           )}
         </div>
 
@@ -1389,12 +1623,13 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         {plannedCourses.length > 0 &&
           validation.errorCount === 0 &&
           validation.warningCount === 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {isZh ? "毕业与前置规则均已满足" : "All degree rules satisfied"}
             </span>
           )}
       </div>
+      )}
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
@@ -1431,6 +1666,9 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
             onOpenAssessments={(itemKey) =>
               setEditingAssessmentsKey(itemKey)
             }
+            semesterPressure={semesterPressure}
+            onCycleSemesterPressure={handleCycleSemesterPressure}
+            onUpdateCourseNote={handleUpdateCourseNote}
           />
         </div>
       </main>
@@ -1534,15 +1772,45 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         />
       )}
 
+      {isCompareOpen && workspace.plans.length >= 2 && (
+        <PlanCompareModal
+          locale={locale}
+          plans={comparePlanOptions}
+          initialPlanAId={activeEntry.id}
+          initialPlanBId={
+            workspace.plans.find((p) => p.id !== activeEntry.id)?.id ??
+            workspace.plans[0].id
+          }
+          getSemesterLabel={(semesterId) =>
+            semesterLabelById.get(semesterId) ?? semesterId
+          }
+          onClose={() => setIsCompareOpen(false)}
+        />
+      )}
+
+      {isShareModalOpen && (
+        <ShareModal
+          locale={locale}
+          initialTheme={theme}
+          planName={sharedPreview ? sharedPreview.name : activeEntry.name}
+          plan={displayPlan}
+          visibleSemesters={visibleSemesters}
+          courseMap={courseMap}
+          summary={wamSummary}
+          forecast={wamForecast}
+          onClose={() => setIsShareModalOpen(false)}
+        />
+      )}
+
       {/* Apple-Style Floating Pill Toast (Zero Layout Shift + Undo Support) */}
       {statusNotice && (
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
           <div
             role="status"
-            className={`pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium shadow-[0_8px_30px_rgba(15,23,42,0.18)] backdrop-blur-md ${
+            className={`pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium shadow-[0_8px_30px_rgba(28,25,23,0.22)] backdrop-blur-md ${
               statusNotice.type === "error"
                 ? "bg-rose-600 text-white"
-                : "bg-slate-900/92 text-white"
+                : "bg-stone-900/95 text-stone-50 dark:border dark:border-white/10 dark:bg-[#262521]/95 dark:text-[#F5F3EE]"
             }`}
           >
             {statusNotice.type === "error" ? (
@@ -1573,7 +1841,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         </div>
       )}
 
-      <footer className="border-t border-black/[0.06] bg-white/70 px-4 py-3 text-center text-[11px] text-slate-400">
+      <footer className="border-t border-black/[0.06] bg-white/70 px-4 py-3 text-center text-[11px] text-stone-400 dark:border-white/[0.06] dark:bg-[#1A1916]/80 dark:text-stone-500">
         {t.footerDisclaimer}
       </footer>
     </div>

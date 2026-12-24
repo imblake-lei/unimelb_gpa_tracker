@@ -72,7 +72,12 @@ export interface PlannedCourse {
   score: number | null; // 0-100, or null if not entered yet
   gradeStatus: GradeStatus;
   assessments?: AssessmentItem[];
+  /** Free-form personal note (e.g. "swap if MAST20006 clashes"). Trimmed & capped on save. */
+  note?: string;
 }
+
+/** Per-semester qualitative workload / exam pressure marker. */
+export type SemesterPressure = "light" | "moderate" | "heavy";
 
 export function getPlannedItemKey(planned: PlannedCourse): string {
   return planned.id ?? planned.courseCode;
@@ -89,6 +94,8 @@ export interface DegreePlan {
   waivedPrereqFor?: string[];
   /** Optional custom slot cap per semester (e.g., 1 slot for a 12.5-credit Winter term). */
   semesterSlotLimits?: Record<string, number>;
+  /** Optional qualitative workload marker per semester slot id (e.g. { "Y2-S1": "heavy" }). */
+  semesterPressure?: Record<string, SemesterPressure>;
 }
 
 export interface NamedDegreePlan {

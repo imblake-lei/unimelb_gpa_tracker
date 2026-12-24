@@ -23,6 +23,98 @@ export interface WamSummary {
 
 export type UnimelbGradeCode = "H1" | "H2A" | "H2B" | "H3" | "P" | "N";
 
+/**
+ * WAM perspectives:
+ * - `overall`: every WAM-eligible subject (default, official transcript WAM).
+ * - `level23`: Level 2 & Level 3 subjects only (what graduate schools usually read).
+ * - `csCore`: Computing & Software Systems major core subjects only.
+ */
+export type WamPerspective = "overall" | "level23" | "csCore";
+
+export const WAM_PERSPECTIVES: WamPerspective[] = [
+  "overall",
+  "level23",
+  "csCore",
+];
+
+export function isWamPerspective(value: unknown): value is WamPerspective {
+  return value === "overall" || value === "level23" || value === "csCore";
+}
+
+/** Whether a course belongs to the given WAM perspective. */
+export function courseMatchesWamPerspective(
+  course: Course,
+  perspective: WamPerspective
+): boolean {
+  switch (perspective) {
+    case "overall":
+      return true;
+    case "level23":
+      return course.level === 2 || course.level === 3;
+    case "csCore":
+      return Boolean(course.isCore);
+  }
+}
+
+type CatalogInput = Course[] | Map<string, Course>;
+
+function resolveCatalog(catalog: CatalogInput): Map<string, Course> {
+  if (Array.isArray(catalog)) {
+    const map = new Map<string, Course>();
+    for (const course of catalog) map.set(course.code, course);
+    return map;
+  }
+  return catalog;
+}
+
+/**
+ * Recomputes the WAM summary using only the subjects inside one perspective.
+ * Credits in the returned breakdown describe that perspective's slice.
+ */
+export function calculateWamSummaryForPerspective(
+  plannedCourses: PlannedCourse[],
+  catalog: CatalogInput,
+  perspective: WamPerspective
+): WamSummary {
+  const courseMap = resolveCatalog(catalog);
+  const filtered = plannedCourses.filter((planned) => {
+    const course = courseMap.get(planned.courseCode);
+    return course ? courseMatchesWamPerspective(course, perspective) : false;
+  });
+  return calculateWamSummary(filtered, Array.from(courseMap.values()));
+}
+
+export interface PerspectiveForecastEntry {
+  courseCode: string;
+  credits: number;
+  score: number;
+}
+
+/**
+ * Credit-weighted projected WAM for a perspective, using forecast entries
+ * (actual + expected + model-predicted) as the source of truth.
+ */
+export function calculatePerspectiveForecastWam(
+  entries: PerspectiveForecastEntry[],
+  catalog: CatalogInput,
+  perspective: WamPerspective
+): { projectedWam: number | null; credits: number } {
+  const courseMap = resolveCatalog(catalog);
+  let weightedSum = 0;
+  let credits = 0;
+  for (const entry of entries) {
+    const course = courseMap.get(entry.courseCode);
+    if (!course || course.isPassFail) continue;
+    if (!courseMatchesWamPerspective(course, perspective)) continue;
+    weightedSum += entry.score * entry.credits;
+    credits += entry.credits;
+  }
+  return {
+    projectedWam: credits > 0 ? weightedSum / credits : null,
+    credits,
+  };
+}
+
 export function getUnimelbGrade(score: number | null): UnimelbGradeCode | null {
   if (score === null || Number.isNaN(score)) return null;
   if (score >= 80) return "H1";
