@@ -255,16 +255,16 @@ export function AssessmentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-3xl border border-black/[0.08] bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <div>
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Calculator className="h-4 w-4 text-[#094183]" />
               <span className="font-mono">{course.code}</span>

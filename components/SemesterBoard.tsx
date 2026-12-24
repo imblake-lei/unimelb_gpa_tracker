@@ -121,6 +121,9 @@ export function SemesterBoard({
   const [collapsedYears, setCollapsedYears] = useState<Set<number>>(
     () => new Set()
   );
+  const [mobileYearFilter, setMobileYearFilter] = useState<
+    "all" | 1 | 2 | 3
+  >("all");
 
   const enabledSet = new Set(enabledOptionalSemesters);
   const isAtCreditCap = totalCredits >= VALIDATION_RULES.TOTAL_MAX_CREDITS;
@@ -180,9 +183,41 @@ export function SemesterBoard({
         </div>
       )}
 
+      {/* Mobile-Only Sticky Year Filter Bar */}
+      <div className="sticky top-0 z-20 -mx-4 border-b border-black/[0.06] bg-[#F7F6F3]/95 px-4 py-2 backdrop-blur-md sm:hidden">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/[0.045] p-1">
+          {(
+            [
+              { id: "all", label: isZh ? "全部" : "All" },
+              { id: 1, label: isZh ? "大一 Y1" : "Year 1" },
+              { id: 2, label: isZh ? "大二 Y2" : "Year 2" },
+              { id: 3, label: isZh ? "大三 Y3" : "Year 3" },
+            ] as const
+          ).map((tab) => {
+            const active = mobileYearFilter === tab.id;
+            return (
+              <button
+                key={String(tab.id)}
+                type="button"
+                onClick={() => setMobileYearFilter(tab.id)}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? "bg-white text-[#094183] shadow-2xs"
+                    : "text-slate-500 active:text-slate-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Un-boxed Editorial Year Sections Directly on Warm Paper Canvas */}
-      <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-7 sm:gap-9">
         {years.map((year) => {
+          const isHiddenOnMobile =
+            mobileYearFilter !== "all" && mobileYearFilter !== year;
           const yearSemesters = visibleSemesters.filter((s) => s.year === year);
           const availableOptionalForYear = OPTIONAL_SEMESTERS.filter(
             (s) => s.year === year && !enabledSet.has(s.id)
@@ -203,7 +238,12 @@ export function SemesterBoard({
           const isCollapsed = collapsedYears.has(year);
 
           return (
-            <div key={year} className="flex flex-col gap-5">
+            <div
+              key={year}
+              className={`${
+                isHiddenOnMobile ? "hidden sm:flex" : "flex"
+              } flex-col gap-4 sm:gap-5`}
+            >
               {/* Editorial Year Header + Crisp 1px Hairline Rule */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-2.5">
                 <button
@@ -608,7 +648,7 @@ export function SemesterBoard({
                                     onSwapCourses(movedItemKey, itemKey);
                                   }
                                 }}
-                                className={`group/card relative flex min-h-[156px] cursor-grab flex-col overflow-hidden rounded-2xl border transition-all active:cursor-grabbing ${cardSurfaceClass} ${
+                                className={`group/card relative flex min-h-[124px] flex-col overflow-hidden rounded-2xl border transition-all sm:min-h-[156px] lg:cursor-grab lg:active:cursor-grabbing ${cardSurfaceClass} ${
                                   isDraggingThis
                                     ? "opacity-45 ring-1 ring-slate-300"
                                     : ""
@@ -631,7 +671,7 @@ export function SemesterBoard({
                                 )}
 
                                 {/* Card Interior */}
-                                <div className="flex flex-1 flex-col py-3.5 pl-4 pr-3.5">
+                                <div className="flex flex-1 flex-col py-3 pl-3.5 pr-3 sm:py-3.5 sm:pl-4 sm:pr-3.5">
                                   {/* Row 1: Category Eyebrow + Subtle Actions */}
                                   <div className="flex items-center justify-between gap-2">
                                     {isPlaceholder ? (
@@ -667,16 +707,16 @@ export function SemesterBoard({
                                               ? "打开单科评分权重与 Hurdle 计算器"
                                               : "Open Assessment Breakdown & Hurdle Calculator"
                                           }
-                                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors sm:px-1.5 sm:py-0.5 sm:text-[10px] ${
                                             isTechnicalFail
                                               ? "bg-rose-600 text-white"
                                               : planned.assessments &&
                                                   planned.assessments.length > 0
                                                 ? "bg-stone-100 text-slate-600 hover:bg-stone-200/70 hover:text-slate-900"
-                                                : "text-slate-400 hover:bg-stone-100 hover:text-slate-700"
+                                                : "text-slate-500 hover:bg-stone-100 hover:text-slate-700 sm:text-slate-400"
                                           }`}
                                         >
-                                          <Calculator className="h-2.5 w-2.5" />
+                                          <Calculator className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
                                           {planned.assessments &&
                                           planned.assessments.length > 0
                                             ? `${gradedAssessmentCount}/${planned.assessments.length}`
@@ -690,12 +730,45 @@ export function SemesterBoard({
                                             onOpenReplacePlaceholder(itemKey);
                                           }}
                                           title={t.replaceBtn}
-                                          className="inline-flex items-center gap-1 rounded-md bg-[#094183]/[0.07] px-2 py-0.5 text-[10px] font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15"
+                                          className="inline-flex items-center gap-1 rounded-md bg-[#094183]/[0.07] px-2 py-1 text-[11px] font-semibold text-[#094183] transition-colors hover:bg-[#094183]/15 sm:py-0.5 sm:text-[10px]"
                                         >
-                                          <ArrowRightLeft className="h-2.5 w-2.5" />
+                                          <ArrowRightLeft className="h-3 w-3 sm:h-2.5 sm:w-2.5" />
                                           {t.replaceBtn}
                                         </button>
                                       )}
+                                      {/* Mobile/Tablet Touch Move-to-Semester Picker (replaces HTML5 drag on touchscreens) */}
+                                      <label
+                                        onClick={(e) => e.stopPropagation()}
+                                        title={
+                                          isZh
+                                            ? "移动到其他学期"
+                                            : "Move to another semester"
+                                        }
+                                        className="relative inline-flex cursor-pointer items-center justify-center rounded-md p-1.5 text-slate-400 transition-colors hover:bg-stone-100 hover:text-[#094183] lg:hidden"
+                                      >
+                                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                                        <select
+                                          aria-label={
+                                            isZh
+                                              ? `移动 ${course.code} 到其他学期`
+                                              : `Move ${course.code} to another semester`
+                                          }
+                                          value={semester.id}
+                                          onChange={(e) => {
+                                            const nextSem = e.target.value;
+                                            if (nextSem !== semester.id) {
+                                              onMoveCourse(itemKey, nextSem);
+                                            }
+                                          }}
+                                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                        >
+                                          {visibleSemesters.map((opt) => (
+                                            <option key={opt.id} value={opt.id}>
+                                              {opt.label}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </label>
                                       <button
                                         type="button"
                                         onClick={(e) => {
@@ -708,9 +781,9 @@ export function SemesterBoard({
                                         aria-label={
                                           isZh ? "移除课程" : "Remove course"
                                         }
-                                        className="rounded-md p-1 text-slate-400 opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 group-hover/card:opacity-100 focus-visible:opacity-100"
+                                        className="rounded-md p-1.5 text-slate-400 opacity-75 transition-all hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 sm:p-1 sm:opacity-0 sm:group-hover/card:opacity-100"
                                       >
-                                        <Trash2 className="h-3 w-3" />
+                                        <Trash2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                                       </button>
                                     </div>
                                   </div>
@@ -865,6 +938,7 @@ export function SemesterBoard({
                                           <div className="flex items-center gap-1.5">
                                             <input
                                               type="number"
+                                              inputMode="numeric"
                                               min={0}
                                               max={100}
                                               step={1}
@@ -888,7 +962,7 @@ export function SemesterBoard({
                                                   );
                                                 }
                                               }}
-                                              className="w-14 rounded-lg border border-transparent bg-stone-100/80 px-2 py-1 text-xs font-semibold tabular-nums text-slate-900 placeholder:font-normal placeholder:text-slate-400 transition-colors hover:bg-stone-100 focus:border-[#094183]/40 focus:bg-white focus:outline-none"
+                                              className="w-16 rounded-lg border border-transparent bg-stone-100/80 px-2.5 py-1.5 text-base font-semibold tabular-nums text-slate-900 placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 transition-colors hover:bg-stone-100 focus:border-[#094183]/40 focus:bg-white focus:outline-none sm:w-14 sm:px-2 sm:py-1 sm:text-xs"
                                             />
                                             {grade && (
                                               <span
@@ -913,7 +987,7 @@ export function SemesterBoard({
                                                   : "actual"
                                               )
                                             }
-                                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+                                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors sm:px-2 sm:py-1 sm:text-[10px] ${
                                               planned.gradeStatus === "actual"
                                                 ? "bg-emerald-50/90 text-emerald-700 hover:bg-emerald-100/70"
                                                 : "bg-amber-50/90 text-amber-700 hover:bg-amber-100/70"
@@ -966,7 +1040,7 @@ export function SemesterBoard({
                                       onOpenCatalogForSemester(semester.id);
                                     }
                                   }}
-                                  className={`group/slot relative flex min-h-[156px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed p-4 transition-all ${
+                                  className={`group/slot relative flex min-h-[58px] cursor-pointer flex-row items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-3 transition-all sm:min-h-[156px] sm:flex-col sm:gap-1.5 sm:p-4 ${
                                     isAtCreditCap
                                       ? "border-black/[0.06] bg-white/40 text-slate-400 hover:border-black/15"
                                       : isOverloadSlot
@@ -989,7 +1063,7 @@ export function SemesterBoard({
                                       }}
                                       title={t.removeEmptySlotTitle}
                                       aria-label={t.removeEmptySlotTitle}
-                                      className="absolute right-2.5 top-2.5 rounded-md p-1 text-slate-400 opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 group-hover/slot:opacity-100 focus-visible:opacity-100"
+                                      className="absolute right-2.5 top-2.5 rounded-md p-1 text-slate-400 opacity-75 transition-all hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover/slot:opacity-100"
                                     >
                                       <X className="h-3.5 w-3.5" />
                                     </button>

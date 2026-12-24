@@ -17,7 +17,13 @@ import {
   MoreHorizontal,
   Gauge,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  CloudOff,
+  Loader2,
 } from "lucide-react";
+import type { CloudSyncStatus } from "@/lib/cloudSync";
 import type { Course, PlannedCourse } from "@/lib/types";
 import type { UnimelbGradeCode, WamSummary } from "@/lib/wam";
 import { calculateTargetWamRequired, getUnimelbGrade } from "@/lib/wam";
@@ -42,6 +48,10 @@ interface WamDashboardProps {
   onClearPlan: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
+  cloudEnabled?: boolean;
+  cloudUserEmail?: string | null;
+  cloudSyncStatus?: CloudSyncStatus;
+  onOpenCloudSync?: () => void;
 }
 
 interface ChartPoint {
@@ -127,12 +137,18 @@ export function WamDashboard({
   onClearPlan,
   onExportJson,
   onImportJson,
+  cloudEnabled = false,
+  cloudUserEmail = null,
+  cloudSyncStatus = "idle",
+  onOpenCloudSync,
 }: WamDashboardProps) {
   const t = UI_TEXT[locale];
   const isZh = locale === "zh";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobileOverviewExpanded, setIsMobileOverviewExpanded] =
+    useState(false);
   const [targetWamInput, setTargetWamInput] = useState<string>("80");
   const [hoveredSemId, setHoveredSemId] = useState<string | null>(null);
 
@@ -412,22 +428,75 @@ export function WamDashboard({
             <button
               type="button"
               onClick={onOpenCatalog}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-3 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(9,65,131,0.2)] transition-all hover:bg-[#073266] active:scale-[0.99]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#094183] px-2.5 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(9,65,131,0.2)] transition-all hover:bg-[#073266] active:scale-[0.99] sm:px-3"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>{t.subjectSearch}</span>
+              <span className="sm:hidden">{isZh ? "选课" : "Add"}</span>
+              <span className="hidden sm:inline">{t.subjectSearch}</span>
               <kbd className="ml-1 hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white/85 sm:inline">
                 ⌘K
               </kbd>
             </button>
 
+            {cloudEnabled && onOpenCloudSync && (
+              <button
+                type="button"
+                onClick={onOpenCloudSync}
+                title={
+                  cloudUserEmail
+                    ? isZh
+                      ? `云同步已开启 (${cloudUserEmail})`
+                      : `Cloud sync active (${cloudUserEmail})`
+                    : isZh
+                      ? "登录账号以跨设备同步课表"
+                      : "Sign in to sync across devices"
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors sm:px-2.5 ${
+                  cloudUserEmail
+                    ? cloudSyncStatus === "error"
+                      ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-50"
+                      : "border-emerald-200/80 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-50"
+                    : "border-black/[0.08] bg-white text-slate-600 hover:bg-stone-50 hover:text-slate-900"
+                }`}
+              >
+                {cloudUserEmail ? (
+                  cloudSyncStatus === "syncing" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#094183]" />
+                  ) : cloudSyncStatus === "error" ? (
+                    <CloudOff className="h-3.5 w-3.5 text-rose-600" />
+                  ) : (
+                    <Cloud className="h-3.5 w-3.5 text-emerald-600" />
+                  )
+                ) : (
+                  <Cloud className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span className="hidden md:inline">
+                  {cloudUserEmail
+                    ? cloudSyncStatus === "syncing"
+                      ? isZh
+                        ? "同步中"
+                        : "Syncing"
+                      : cloudSyncStatus === "error"
+                        ? isZh
+                          ? "同步异常"
+                          : "Sync error"
+                        : isZh
+                          ? "已同步"
+                          : "Synced"
+                    : isZh
+                      ? "登录"
+                      : "Sign in"}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleLocale}
               title="Switch Language / 切换中英文"
-              className="inline-flex items-center gap-1 rounded-lg border border-black/[0.08] bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-stone-50 hover:text-slate-900"
+              className="inline-flex items-center gap-1 rounded-lg border border-black/[0.08] bg-white px-2 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-stone-50 hover:text-slate-900 sm:px-2.5"
             >
-              <Languages className="h-3.5 w-3.5 text-slate-400" />
+              <Languages className="hidden h-3.5 w-3.5 text-slate-400 sm:inline" />
               {locale === "en" ? "中文" : "EN"}
             </button>
 
@@ -544,14 +613,14 @@ export function WamDashboard({
         </div>
       </div>
 
-      {/* Layer 2: 2-Column Editorial Overview Bento (WAM Trajectory Hero + Degree Structure & Grades) */}
-      <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Layer 2: 2-Column Editorial Overview Bento (Compact & Collapsible on Mobile, Always Full on Desktop) */}
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-4">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-12">
           {/* Left Column (7/12): WAM Hero Numbers + Apple Health Trajectory Curve */}
-          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)] lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)] sm:px-5 sm:py-4 lg:col-span-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               {/* Hero WAM Pair: Actual -> Projected */}
-              <div className="flex flex-wrap items-center gap-5 sm:gap-7">
+              <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-start sm:gap-7">
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-medium text-slate-500">
@@ -567,8 +636,8 @@ export function WamDashboard({
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <span className="text-[30px] font-semibold leading-none tracking-tight tabular-nums text-slate-900">
+                  <div className="mt-1 flex items-baseline gap-1.5 sm:gap-2">
+                    <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-slate-900 sm:text-[30px]">
                       {formatWam(actualWam)}
                     </span>
                     <span className="text-[11px] tabular-nums text-slate-400">
@@ -577,7 +646,7 @@ export function WamDashboard({
                   </div>
                 </div>
 
-                <div className="hidden h-8 w-px bg-black/[0.06] sm:block" />
+                <div className="h-8 w-px bg-black/[0.06]" />
 
                 <div
                   role={forecast.actualWam !== null ? "button" : undefined}
@@ -596,7 +665,7 @@ export function WamDashboard({
                   }}
                   className={`group rounded-xl transition-colors ${
                     forecast.actualWam !== null
-                      ? "cursor-pointer -mx-2 -my-1 px-2 py-1 hover:bg-[#094183]/[0.04]"
+                      ? "cursor-pointer -mx-2 -my-1 px-2 py-1 hover:bg-[#094183]/[0.04] active:bg-[#094183]/[0.06]"
                       : ""
                   }`}
                 >
@@ -633,28 +702,34 @@ export function WamDashboard({
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <span className="text-[30px] font-semibold leading-none tracking-tight tabular-nums text-[#094183]">
+                  <div className="mt-1 flex items-baseline gap-1.5 sm:gap-2">
+                    <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-[#094183] sm:text-[30px]">
                       {formatWam(displayedProjectedWam)}
                     </span>
                     {forecast.actualWam !== null && (
                       <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-400 transition-colors group-hover:text-[#094183]">
-                        {forecast.hasModelPredictions &&
-                        forecast.rangeLow !== null &&
-                        forecast.rangeHigh !== null
-                          ? `${forecast.rangeLow.toFixed(1)}–${forecast.rangeHigh.toFixed(1)}`
-                          : isZh
-                            ? "模型"
-                            : "Model"}
-                        <ChevronRight className="h-3 w-3" />
+                        <span className="hidden sm:inline">
+                          {forecast.hasModelPredictions &&
+                          forecast.rangeLow !== null &&
+                          forecast.rangeHigh !== null
+                            ? `${forecast.rangeLow.toFixed(1)}–${forecast.rangeHigh.toFixed(1)}`
+                            : isZh
+                              ? "模型"
+                              : "Model"}
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                       </span>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Target WAM Reference Line Switcher */}
-              <div className="flex items-center gap-1.5">
+              {/* Target WAM Reference Line Switcher (Always shown on desktop; shown when expanded on mobile) */}
+              <div
+                className={`${
+                  isMobileOverviewExpanded ? "flex" : "hidden lg:flex"
+                } items-center gap-1.5`}
+              >
                 <span className="text-[11px] font-medium text-slate-400">
                   {isZh ? "目标线" : "Target"}
                 </span>
@@ -664,7 +739,7 @@ export function WamDashboard({
                       key={val}
                       type="button"
                       onClick={() => setTargetWamInput(val)}
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-all ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums transition-all sm:px-1.5 sm:py-0.5 sm:text-[10px] ${
                         targetWamInput === val
                           ? "bg-white text-[#094183] shadow-2xs"
                           : "text-slate-500 hover:text-slate-800"
@@ -675,20 +750,83 @@ export function WamDashboard({
                   ))}
                   <input
                     type="number"
+                    inputMode="decimal"
                     min={50}
                     max={100}
                     step={0.5}
                     aria-label="Target graduation WAM"
                     value={targetWamInput}
                     onChange={(e) => setTargetWamInput(e.target.value)}
-                    className="w-10 rounded-md border border-black/[0.08] bg-white px-1 py-0.5 text-center text-[11px] font-semibold tabular-nums text-[#094183] focus:border-[#094183] focus:outline-none"
+                    className="w-12 rounded-md border border-black/[0.08] bg-white px-1 py-0.5 text-center text-base font-semibold tabular-nums text-[#094183] focus:border-[#094183] focus:outline-none sm:w-10 sm:text-[11px]"
                   />
                 </div>
               </div>
             </div>
 
+            {/* Mobile-Only Compact Progress Strip & Expand Toggle */}
+            <div className="mt-3 border-t border-black/[0.05] pt-2.5 lg:hidden">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex h-2 flex-1 gap-[1.5px] overflow-hidden rounded-full bg-stone-100">
+                    {corePct > 0 && (
+                      <div
+                        style={{ width: `${corePct}%` }}
+                        className="h-full bg-[#094183] first:rounded-l-full last:rounded-r-full"
+                      />
+                    )}
+                    {sciencePct > 0 && (
+                      <div
+                        style={{ width: `${sciencePct}%` }}
+                        className="h-full bg-blue-400 first:rounded-l-full last:rounded-r-full"
+                      />
+                    )}
+                    {breadthPct > 0 && (
+                      <div
+                        style={{ width: `${breadthPct}%` }}
+                        className="h-full bg-stone-400/75 first:rounded-l-full last:rounded-r-full"
+                      />
+                    )}
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs font-semibold tabular-nums ${
+                      credits.total > TARGET_TOTAL_CREDITS
+                        ? "text-rose-600"
+                        : credits.total === TARGET_TOTAL_CREDITS
+                          ? "text-emerald-700"
+                          : "text-slate-700"
+                    }`}
+                  >
+                    {credits.total}/{TARGET_TOTAL_CREDITS}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMobileOverviewExpanded((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-stone-100/90 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors active:bg-stone-200"
+                >
+                  {isMobileOverviewExpanded
+                    ? isZh
+                      ? "收起图表"
+                      : "Hide charts"
+                    : isZh
+                      ? "走势与详情"
+                      : "Charts & mix"}
+                  {isMobileOverviewExpanded ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+
             {/* Apple Health / Stripe-Style SVG Semester WAM Trajectory */}
-            <div className="mt-3">
+            <div
+              className={`mt-3 ${
+                isMobileOverviewExpanded ? "block" : "hidden lg:block"
+              }`}
+            >
               <div className="mb-1 flex items-center justify-between text-[11px]">
                 <div className="flex items-center gap-3 text-slate-400">
                   <span className="inline-flex items-center gap-1.5">
@@ -822,6 +960,11 @@ export function WamDashboard({
                         key={pt.semesterId}
                         onMouseEnter={() => setHoveredSemId(pt.semesterId)}
                         onMouseLeave={() => setHoveredSemId(null)}
+                        onClick={() =>
+                          setHoveredSemId((prev) =>
+                            prev === pt.semesterId ? null : pt.semesterId
+                          )
+                        }
                         className="cursor-pointer"
                       >
                         {/* Invisible larger hit target */}
@@ -882,7 +1025,11 @@ export function WamDashboard({
           </div>
 
           {/* Right Column (5/12): Apple Storage Credit Bar + Grade Distribution + Target Reverse Calc */}
-          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-black/[0.06] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)] lg:col-span-5">
+          <div
+            className={`${
+              isMobileOverviewExpanded ? "flex" : "hidden lg:flex"
+            } flex-col justify-between gap-4 rounded-2xl border border-black/[0.06] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)] sm:px-5 sm:py-4 lg:col-span-5`}
+          >
             {/* Section 1: Apple Storage-Style 300-Credit Segmented Bar */}
             <div>
               <div className="flex items-baseline justify-between gap-2">

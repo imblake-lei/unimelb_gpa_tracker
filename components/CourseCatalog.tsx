@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Plus, Check, Trash2, X, AlertCircle } from "lucide-react";
 import { formatPrerequisiteRule } from "@/lib/prerequisites";
 import { VALIDATION_RULES } from "@/lib/validator";
@@ -51,10 +51,17 @@ export function CourseCatalog({
     "All" | "Core" | CourseCategory | "Slots"
   >("All");
   const [levelFilter, setLevelFilter] = useState<"All" | CourseLevel>("All");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Close drawer on Escape key
+  // Close drawer on Escape key; autofocus search only on desktop viewports
   useEffect(() => {
     if (!isOpen) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 640px)").matches
+    ) {
+      searchInputRef.current?.focus();
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -112,15 +119,19 @@ export function CourseCatalog({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-slate-900/35 backdrop-blur-[1px] transition-opacity"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/35 backdrop-blur-[1px] transition-opacity sm:items-stretch sm:justify-end"
       onClick={onClose}
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-[440px] flex-col border-l border-slate-200 bg-white shadow-2xl"
+        className="flex h-[90dvh] w-full flex-col rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl sm:h-full sm:max-w-[440px] sm:rounded-none sm:border-l sm:border-t-0"
       >
+        {/* Mobile grab handle */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-slate-200" />
+        </div>
         {/* Drawer Header */}
-        <div className="border-b border-slate-100 px-5 py-4">
+        <div className="border-b border-slate-100 px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-slate-900">
@@ -171,7 +182,7 @@ export function CourseCatalog({
               aria-label="Target semester for adding courses"
               value={selectedSemesterId}
               onChange={(e) => onSelectSemester(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#094183] focus:border-[#094183] focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-base font-semibold text-[#094183] focus:border-[#094183] focus:outline-none sm:text-xs"
             >
               {visibleSemesters.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -192,12 +203,12 @@ export function CourseCatalog({
           <div className="relative mt-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
+              ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              autoFocus
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8.5 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#094183] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8.5 pr-3 text-base text-slate-900 placeholder:text-xs placeholder:text-slate-400 focus:border-[#094183] focus:outline-none sm:text-xs"
             />
           </div>
 

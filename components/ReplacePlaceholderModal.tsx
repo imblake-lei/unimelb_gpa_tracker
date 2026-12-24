@@ -70,11 +70,11 @@ export function ReplacePlaceholderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-black/[0.08] bg-white shadow-2xl"
+        className="flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl border border-black/[0.08] bg-white shadow-2xl sm:max-h-[80vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

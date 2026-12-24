@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   Plus,
   Copy,
@@ -48,6 +49,15 @@ import {
   saveLocaleToStorage,
   type Locale,
 } from "@/lib/i18n";
+import {
+  fetchCloudWorkspace,
+  hasMeaningfulWorkspaceData,
+  saveCloudWorkspace,
+  serializeWorkspaceForCompare,
+  type CloudSyncStatus,
+  type CloudWorkspaceRecord,
+} from "@/lib/cloudSync";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { WamDashboard } from "./WamDashboard";
 import { SemesterBoard } from "./SemesterBoard";
 import { CourseCatalog } from "./CourseCatalog";
@@ -55,6 +65,7 @@ import { CustomCourseModal } from "./CustomCourseModal";
 import { ReplacePlaceholderModal } from "./ReplacePlaceholderModal";
 import { AssessmentModal } from "./AssessmentModal";
 import { WamForecastModal } from "./WamForecastModal";
+import { CloudSyncModal } from "./CloudSyncModal";
 
 interface PlannerAppProps {
   initialCatalog: Course[];
@@ -96,27 +107,45 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
   const [locale, setLocale] = useState<Locale>("en");
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
 
+  // Cloud Sync (Supabase Auth + Postgres)
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [isCloudModalOpen, setIsCloudModalOpen] = useState<boolean>(false);
+  const [cloudSyncStatus, setCloudSyncStatus] =
+    useState<CloudSyncStatus>("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [pendingCloudConflict, setPendingCloudConflict] =
+    useState<CloudWorkspaceRecord | null>(null);
+
   const t = UI_TEXT[locale];
   const isZh = locale === "zh";
 
   const toastSeqRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const workspaceRef = useRef<MultiPlanWorkspace>(workspace);
+  const lastSyncedPayloadRef = useRef<string | null>(null);
+  const initializedCloudUserIdRef = useRef<string | null>(null);
+  const syncDebounceRef = useRef<number | null>(null);
 
-  const showToast = (
-    toast: Omit<FloatingToast, "id">,
-    durationMs = 4500
-  ) => {
-    toastSeqRef.current += 1;
-    const id = toastSeqRef.current;
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setStatusNotice({ ...toast, id });
-    toastTimerRef.current = window.setTimeout(() => {
-      setStatusNotice((prev) => (prev && prev.id === id ? null : prev));
-      toastTimerRef.current = null;
-    }, durationMs);
-  };
+  useEffect(() => {
+    workspaceRef.current = workspace;
+  }, [workspace]);
+
+  const showToast = useCallback(
+    (toast: Omit<FloatingToast, "id">, durationMs = 4500) => {
+      toastSeqRef.current += 1;
+      const id = toastSeqRef.current;
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setStatusNotice({ ...toast, id });
+      toastTimerRef.current = window.setTimeout(() => {
+        setStatusNotice((prev) => (prev && prev.id === id ? null : prev));
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
 
   // Hydrate saved multi-plan workspace & language preference on mount
   useEffect(() => {
@@ -241,7 +270,8 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         isCustomModalOpen ||
         replacingItemKey !== null ||
         editingAssessmentsKey !== null ||
-        isForecastModalOpen;
+        isForecastModalOpen ||
+        isCloudModalOpen;
       if (hasOpenModal) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -272,6 +302,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     replacingItemKey,
     editingAssessmentsKey,
     isForecastModalOpen,
+    isCloudModalOpen,
   ]);
 
   // Auto-save whenever workspace state changes after hydration
@@ -279,6 +310,230 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     if (!isHydrated) return;
     saveWorkspaceToStorage(workspace);
   }, [isHydrated, workspace]);
+
+  // Push workspace to Supabase cloud
+  const pushWorkspaceToCloud = useCallback(
+    async (userId: string, nextWorkspace: MultiPlanWorkspace) => {
+      setCloudSyncStatus("syncing");
+      setCloudSyncError(null);
+      const { updatedAt, error } = await saveCloudWorkspace(
+        userId,
+        nextWorkspace
+      );
+      if (error) {
+        setCloudSyncStatus("error");
+        setCloudSyncError(error);
+        return false;
+      }
+      lastSyncedPayloadRef.current =
+        serializeWorkspaceForCompare(nextWorkspace);
+      setLastSyncedAt(updatedAt);
+      setCloudSyncStatus("synced");
+      return true;
+    },
+    []
+  );
+
+  // Sync user session on auto-restore or fresh sign-in
+  const syncForAuthenticatedUser = useCallback(
+    async (
+      user: User,
+      trigger: "auto-restore" | "signin" | "signup"
+    ) => {
+      initializedCloudUserIdRef.current = user.id;
+      setCloudUser(user);
+      setCloudSyncStatus("syncing");
+      setCloudSyncError(null);
+
+      const { data: cloudRecord, error } = await fetchCloudWorkspace(user.id);
+      if (error) {
+        setCloudSyncStatus("error");
+        setCloudSyncError(error);
+        return;
+      }
+
+      const localWs = workspaceRef.current;
+      const localSerialized = serializeWorkspaceForCompare(localWs);
+      const localHasData = hasMeaningfulWorkspaceData(localWs);
+
+      if (cloudRecord) {
+        const cloudSerialized = serializeWorkspaceForCompare(
+          cloudRecord.workspace
+        );
+
+        if (
+          cloudSerialized === localSerialized ||
+          !localHasData ||
+          trigger === "auto-restore"
+        ) {
+          lastSyncedPayloadRef.current = cloudSerialized;
+          setWorkspace(cloudRecord.workspace);
+          setLastSyncedAt(cloudRecord.updatedAt);
+          setCloudSyncStatus("synced");
+          setPendingCloudConflict(null);
+          if (trigger !== "auto-restore") {
+            setIsCloudModalOpen(false);
+            showToast({
+              type: "success",
+              text: isZh
+                ? "已登录并同步云端课表"
+                : "Signed in and synced from cloud.",
+            });
+          }
+          return;
+        }
+
+        // Both local and cloud have different meaningful plans — ask the user
+        setPendingCloudConflict(cloudRecord);
+        setCloudSyncStatus("idle");
+        setIsCloudModalOpen(true);
+        return;
+      }
+
+      // Cloud has no saved data yet — upload local workspace
+      const ok = await pushWorkspaceToCloud(user.id, localWs);
+      if (ok && trigger !== "auto-restore") {
+        setIsCloudModalOpen(false);
+        showToast({
+          type: "success",
+          text: isZh
+            ? "已登录，当前课表已备份至云端"
+            : "Signed in — your plans are now backed up to the cloud.",
+        });
+      }
+    },
+    [isZh, pushWorkspaceToCloud, showToast]
+  );
+
+  // Restore persisted Supabase session automatically on page load
+  useEffect(() => {
+    if (!isHydrated || !isSupabaseConfigured) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const sessionUser = data.session?.user ?? null;
+      if (
+        sessionUser &&
+        initializedCloudUserIdRef.current !== sessionUser.id
+      ) {
+        void syncForAuthenticatedUser(sessionUser, "auto-restore");
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!active) return;
+        const sessionUser = session?.user ?? null;
+        if (!sessionUser) {
+          initializedCloudUserIdRef.current = null;
+          lastSyncedPayloadRef.current = null;
+          setCloudUser(null);
+          setCloudSyncStatus("idle");
+          setLastSyncedAt(null);
+          setCloudSyncError(null);
+          setPendingCloudConflict(null);
+          return;
+        }
+        setCloudUser(sessionUser);
+        if (initializedCloudUserIdRef.current !== sessionUser.id) {
+          void syncForAuthenticatedUser(sessionUser, "auto-restore");
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [isHydrated, syncForAuthenticatedUser]);
+
+  // Debounced silent cloud save whenever workspace changes while signed in
+  useEffect(() => {
+    if (!isHydrated || !cloudUser || pendingCloudConflict) return;
+    const serialized = serializeWorkspaceForCompare(workspace);
+    if (serialized === lastSyncedPayloadRef.current) return;
+
+    if (syncDebounceRef.current !== null) {
+      window.clearTimeout(syncDebounceRef.current);
+    }
+    syncDebounceRef.current = window.setTimeout(() => {
+      syncDebounceRef.current = null;
+      void pushWorkspaceToCloud(cloudUser.id, workspaceRef.current);
+    }, 1200);
+
+    return () => {
+      if (syncDebounceRef.current !== null) {
+        window.clearTimeout(syncDebounceRef.current);
+        syncDebounceRef.current = null;
+      }
+    };
+  }, [isHydrated, cloudUser, pendingCloudConflict, workspace, pushWorkspaceToCloud]);
+
+  // Flush pending cloud save when mobile/desktop tab goes to background
+  useEffect(() => {
+    if (!cloudUser || pendingCloudConflict) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "hidden") return;
+      const serialized = serializeWorkspaceForCompare(workspaceRef.current);
+      if (serialized === lastSyncedPayloadRef.current) return;
+      if (syncDebounceRef.current !== null) {
+        window.clearTimeout(syncDebounceRef.current);
+        syncDebounceRef.current = null;
+      }
+      void pushWorkspaceToCloud(cloudUser.id, workspaceRef.current);
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [cloudUser, pendingCloudConflict, pushWorkspaceToCloud]);
+
+  const handleResolveUseCloud = () => {
+    if (!pendingCloudConflict) return;
+    const serialized = serializeWorkspaceForCompare(
+      pendingCloudConflict.workspace
+    );
+    lastSyncedPayloadRef.current = serialized;
+    setWorkspace(pendingCloudConflict.workspace);
+    setLastSyncedAt(pendingCloudConflict.updatedAt);
+    setCloudSyncStatus("synced");
+    setPendingCloudConflict(null);
+    setIsCloudModalOpen(false);
+    showToast({
+      type: "success",
+      text: isZh ? "已加载云端课表" : "Loaded your cloud plans.",
+    });
+  };
+
+  const handleResolveUseLocal = async () => {
+    if (!cloudUser) return;
+    setPendingCloudConflict(null);
+    const ok = await pushWorkspaceToCloud(cloudUser.id, workspaceRef.current);
+    if (ok) {
+      setIsCloudModalOpen(false);
+      showToast({
+        type: "success",
+        text: isZh
+          ? "已用当前设备课表更新云端"
+          : "Cloud updated with this device's plans.",
+      });
+    }
+  };
+
+  const handleSignOutCloud = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setIsCloudModalOpen(false);
+    showToast({
+      type: "info",
+      text: isZh
+        ? "已退出云同步，当前课表仍保留在本地"
+        : "Signed out. Your plans remain saved locally.",
+    });
+  };
 
   const handleToggleLocale = () => {
     setLocale((prev) => {
@@ -960,6 +1215,32 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
     visibleSemesters.find((s) => s.id === selectedSemesterId)?.label ??
     "Year 1 · Sem 1";
 
+  const replacingContext = useMemo(() => {
+    if (!replacingItemKey) return null;
+    const item = plannedCourses.find(
+      (p) => getPlannedItemKey(p) === replacingItemKey
+    );
+    const placeholderCourse = item ? courseMap.get(item.courseCode) : undefined;
+    if (!item || !placeholderCourse) return null;
+    const semLabel =
+      visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
+      item.semesterId;
+    return { itemKey: replacingItemKey, placeholderCourse, semLabel };
+  }, [replacingItemKey, plannedCourses, courseMap, visibleSemesters]);
+
+  const editingAssessmentContext = useMemo(() => {
+    if (!editingAssessmentsKey) return null;
+    const item = plannedCourses.find(
+      (p) => getPlannedItemKey(p) === editingAssessmentsKey
+    );
+    const course = item ? courseMap.get(item.courseCode) : undefined;
+    if (!item || !course) return null;
+    const semLabel =
+      visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
+      item.semesterId;
+    return { itemKey: editingAssessmentsKey, item, course, semLabel };
+  }, [editingAssessmentsKey, plannedCourses, courseMap, visibleSemesters]);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F7F6F3] text-slate-900">
       <WamDashboard
@@ -984,11 +1265,15 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         onClearPlan={handleClearPlan}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
+        cloudEnabled={isSupabaseConfigured}
+        cloudUserEmail={cloudUser?.email ?? null}
+        cloudSyncStatus={cloudSyncStatus}
+        onOpenCloudSync={() => setIsCloudModalOpen(true)}
       />
 
       {/* Quiet Multi-Plan Tabs & Calm Status Indicator Row */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:pt-4">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {workspace.plans.map((entry) => {
             const isActive = entry.id === activeEntry.id;
             const stats = planTabStats.get(entry.id);
@@ -1000,7 +1285,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 onClick={() => {
                   if (!isRenaming) handleSelectPlan(entry.id);
                 }}
-                className={`group flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
+                className={`group flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all ${
                   isActive
                     ? "border-black/15 bg-white font-semibold text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
                     : "border-transparent bg-black/[0.03] text-slate-500 hover:bg-black/[0.05] hover:text-slate-800"
@@ -1022,7 +1307,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                       onBlur={handleCommitRename}
                       autoFocus
                       maxLength={28}
-                      className="w-28 rounded border border-[#094183] px-1.5 py-0.5 text-xs text-slate-900 focus:outline-none"
+                      className="w-28 rounded border border-[#094183] px-1.5 py-0.5 text-base text-slate-900 focus:outline-none sm:text-xs"
                     />
                     <button
                       type="submit"
@@ -1082,7 +1367,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(true)}
                 title={t.compareCopy}
-                className="inline-flex items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-black/[0.07] bg-white/75 px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900"
               >
                 <Copy className="h-3 w-3" />
                 {t.compareCopy}
@@ -1091,7 +1376,7 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
                 type="button"
                 onClick={() => handleCreatePlan(false)}
                 title={t.newPlan}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-black/15 bg-transparent px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-black/15 bg-transparent px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-[#094183]/40 hover:bg-white hover:text-[#094183]"
               >
                 <Plus className="h-3 w-3" />
                 {t.newPlan}
@@ -1177,62 +1462,38 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
         />
       )}
 
-      {replacingItemKey &&
-        (() => {
-          const item = plannedCourses.find(
-            (p) => getPlannedItemKey(p) === replacingItemKey
-          );
-          const placeholderCourse = item
-            ? courseMap.get(item.courseCode)
-            : undefined;
-          if (!item || !placeholderCourse) return null;
-          const semLabel =
-            visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
-            item.semesterId;
-          return (
-            <ReplacePlaceholderModal
-              locale={locale}
-              placeholderCourse={placeholderCourse}
-              semesterLabel={semLabel}
-              catalog={fullCatalog}
-              plannedCodes={plannedCodes}
-              totalCredits={wamSummary.credits.total}
-              onReplace={(newCode) =>
-                handleReplacePlaceholder(replacingItemKey, newCode)
-              }
-              onClose={() => setReplacingItemKey(null)}
-            />
-          );
-        })()}
+      {replacingContext && (
+        <ReplacePlaceholderModal
+          locale={locale}
+          placeholderCourse={replacingContext.placeholderCourse}
+          semesterLabel={replacingContext.semLabel}
+          catalog={fullCatalog}
+          plannedCodes={plannedCodes}
+          totalCredits={wamSummary.credits.total}
+          onReplace={(newCode) =>
+            handleReplacePlaceholder(replacingContext.itemKey, newCode)
+          }
+          onClose={() => setReplacingItemKey(null)}
+        />
+      )}
 
-      {editingAssessmentsKey &&
-        (() => {
-          const item = plannedCourses.find(
-            (p) => getPlannedItemKey(p) === editingAssessmentsKey
-          );
-          const course = item ? courseMap.get(item.courseCode) : undefined;
-          if (!item || !course) return null;
-          const semLabel =
-            visibleSemesters.find((s) => s.id === item.semesterId)?.label ??
-            item.semesterId;
-          return (
-            <AssessmentModal
-              locale={locale}
-              course={course}
-              semesterLabel={semLabel}
-              initialAssessments={item.assessments}
-              initialCourseScore={item.score}
-              onSave={(assessments, syncedScore) =>
-                handleSaveAssessments(
-                  editingAssessmentsKey,
-                  assessments,
-                  syncedScore
-                )
-              }
-              onClose={() => setEditingAssessmentsKey(null)}
-            />
-          );
-        })()}
+      {editingAssessmentContext && (
+        <AssessmentModal
+          locale={locale}
+          course={editingAssessmentContext.course}
+          semesterLabel={editingAssessmentContext.semLabel}
+          initialAssessments={editingAssessmentContext.item.assessments}
+          initialCourseScore={editingAssessmentContext.item.score}
+          onSave={(assessments, syncedScore) =>
+            handleSaveAssessments(
+              editingAssessmentContext.itemKey,
+              assessments,
+              syncedScore
+            )
+          }
+          onClose={() => setEditingAssessmentsKey(null)}
+        />
+      )}
 
       {isForecastModalOpen && (
         <WamForecastModal
@@ -1242,6 +1503,34 @@ export function PlannerApp({ initialCatalog }: PlannerAppProps) {
           onChangeScenario={handleChangeForecastScenario}
           onApplyPredictionsToBoard={handleApplyForecastToBoard}
           onClose={() => setIsForecastModalOpen(false)}
+        />
+      )}
+
+      {isCloudModalOpen && (
+        <CloudSyncModal
+          locale={locale}
+          user={cloudUser}
+          syncStatus={cloudSyncStatus}
+          lastSyncedAt={lastSyncedAt}
+          syncError={cloudSyncError}
+          localWorkspace={workspace}
+          pendingConflict={pendingCloudConflict}
+          onResolveUseCloud={handleResolveUseCloud}
+          onResolveUseLocal={() => {
+            void handleResolveUseLocal();
+          }}
+          onManualSync={() => {
+            if (cloudUser) {
+              void pushWorkspaceToCloud(cloudUser.id, workspaceRef.current);
+            }
+          }}
+          onSignOut={() => {
+            void handleSignOutCloud();
+          }}
+          onAuthSuccess={(authedUser, mode) => {
+            void syncForAuthenticatedUser(authedUser, mode);
+          }}
+          onClose={() => setIsCloudModalOpen(false)}
         />
       )}
 
